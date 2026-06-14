@@ -1,0 +1,20 @@
+[package]
+name = "ruutaccess"
+version = "0.1.0"
+edition = "2021"
+description = "A hacker-themed VIM training game"
+license = "MIT"
+
+[[bin]]
+name = "ruutaccess"
+path = "src/main.rs"
+
+[dependencies]
+ratatui = "0.29"
+crossterm = { version = "0.28", features = ["event-stream"] }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+dirs = "6"
+
+[dev-dependencies]
