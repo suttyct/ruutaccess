@@ -58,14 +58,12 @@ impl App {
             KeyCode::Down => {
                 self.menu_selection = (self.menu_selection + 1).min(3);
             }
-            KeyCode::Enter => {
-                self.screen = match self.menu_selection {
-                    0 => Screen::MissionBoard,
-                    1 => Screen::SkillTree,
-                    2 => Screen::Achievements,
-                    _ => Screen::MainMenu,
-                };
-            }
+            KeyCode::Enter => match self.menu_selection {
+                0 => self.screen = Screen::MissionBoard,
+                1 => self.screen = Screen::SkillTree,
+                2 => self.screen = Screen::Achievements,
+                _ => self.should_quit = true,
+            },
             _ => {}
         }
     }
@@ -161,5 +159,22 @@ mod tests {
         app.update(key(KeyCode::Down)); // selection = 2 → Achievements
         app.update(key(KeyCode::Enter));
         assert_eq!(app.screen, Screen::Achievements);
+    }
+
+    #[test]
+    fn enter_on_disconnect_quits() {
+        let mut app = App::new();
+        app.update(key(KeyCode::Down));
+        app.update(key(KeyCode::Down));
+        app.update(key(KeyCode::Down)); // selection = 3 → Disconnect
+        app.update(key(KeyCode::Enter));
+        assert!(app.should_quit);
+    }
+
+    #[test]
+    fn uppercase_q_on_main_menu_quits() {
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('Q')));
+        assert!(app.should_quit);
     }
 }
