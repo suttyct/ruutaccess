@@ -17,6 +17,7 @@ pub enum RunnerResult {
     NextMission,
 }
 
+#[derive(Debug)]
 pub struct Runner {
     pub mission: Mission,
     pub phase: Phase,

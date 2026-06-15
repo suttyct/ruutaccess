@@ -1,4 +1,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::missions::loader::Mission;
+use crate::missions::runner::{Phase, Runner, RunnerResult};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Screen {
@@ -6,7 +8,10 @@ pub enum Screen {
     MissionBoard,
     SkillTree,
     Achievements,
+    Briefing,
     Infiltration,
+    Exfil,
+    Debrief,
 }
 
 #[derive(Debug)]
@@ -20,15 +25,20 @@ pub struct App {
     pub screen: Screen,
     pub should_quit: bool,
     pub menu_selection: usize,
+    pub runner: Option<Runner>,
+    pub mission_list: Vec<Mission>,
     pub infiltration_editor: Option<crate::engine::Editor>,
 }
 
 impl App {
     pub fn new() -> Self {
+        let mission_list = crate::missions::loader::load_builtin_missions();
         Self {
             screen: Screen::MainMenu,
             should_quit: false,
             menu_selection: 0,
+            runner: None,
+            mission_list,
             infiltration_editor: None,
         }
     }
@@ -40,13 +50,28 @@ impl App {
         }
     }
 
+    pub fn tick(&mut self, delta_secs: f64) {
+        if let Some(runner) = &mut self.runner {
+            let transitioned = runner.tick(delta_secs);
+            if transitioned {
+                self.sync_screen_to_runner();
+            }
+        }
+    }
+
+    pub fn start_mission(&mut self, mission: Mission) {
+        self.runner = Some(Runner::new(mission));
+        self.screen = Screen::Briefing;
+    }
+
     fn handle_key(&mut self, key: KeyEvent) {
         match self.screen {
             Screen::MainMenu => self.handle_main_menu_key(key),
-            Screen::MissionBoard
-            | Screen::SkillTree
-            | Screen::Achievements
-            | Screen::Infiltration => self.handle_stub_screen_key(key),
+            Screen::MissionBoard => self.handle_mission_board_key(key),
+            Screen::SkillTree | Screen::Achievements => self.handle_stub_screen_key(key),
+            Screen::Briefing | Screen::Infiltration | Screen::Exfil | Screen::Debrief => {
+                self.handle_mission_key(key)
+            }
         }
     }
 
@@ -72,10 +97,60 @@ impl App {
         }
     }
 
+    fn handle_mission_board_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Char('q') | KeyCode::Esc => {
+                self.screen = Screen::MainMenu;
+                self.menu_selection = 0;
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                self.menu_selection = (self.menu_selection + 1)
+                    .min(self.mission_list.len().saturating_sub(1));
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                self.menu_selection = self.menu_selection.saturating_sub(1);
+            }
+            KeyCode::Enter => {
+                if let Some(mission) = self.mission_list.get(self.menu_selection).cloned() {
+                    self.start_mission(mission);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn handle_stub_screen_key(&mut self, key: KeyEvent) {
         if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) {
             self.screen = Screen::MainMenu;
             self.menu_selection = 0;
+        }
+    }
+
+    fn handle_mission_key(&mut self, key: KeyEvent) {
+        if let Some(runner) = &mut self.runner {
+            let result = runner.handle_key(key);
+            match result {
+                RunnerResult::Stay => {}
+                RunnerResult::ToBoard | RunnerResult::NextMission => {
+                    self.runner = None;
+                    self.screen = Screen::MissionBoard;
+                    self.menu_selection = 0;
+                    return;
+                }
+            }
+        }
+        // Sync screen with runner phase
+        self.sync_screen_to_runner();
+    }
+
+    fn sync_screen_to_runner(&mut self) {
+        if let Some(runner) = &self.runner {
+            self.screen = match runner.phase {
+                Phase::Briefing => Screen::Briefing,
+                Phase::Infiltration => Screen::Infiltration,
+                Phase::Exfil => Screen::Exfil,
+                Phase::Debrief => Screen::Debrief,
+            };
         }
     }
 }
@@ -180,5 +255,41 @@ mod tests {
         let mut app = App::new();
         app.update(key(KeyCode::Char('Q')));
         assert!(app.should_quit);
+    }
+
+    #[test]
+    fn mission_board_enter_starts_mission() {
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('1'))); // go to mission board
+        app.update(key(KeyCode::Enter));     // start first mission
+        assert_eq!(app.screen, Screen::Briefing);
+        assert!(app.runner.is_some());
+    }
+
+    #[test]
+    fn mission_board_q_returns_to_main_menu() {
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('1'))); // go to mission board
+        app.update(key(KeyCode::Char('q'))); // back
+        assert_eq!(app.screen, Screen::MainMenu);
+    }
+
+    #[test]
+    fn briefing_q_returns_to_mission_board() {
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('1'))); // go to mission board
+        app.update(key(KeyCode::Enter));     // start first mission -> briefing
+        app.update(key(KeyCode::Char('q'))); // abort -> mission board
+        assert_eq!(app.screen, Screen::MissionBoard);
+        assert!(app.runner.is_none());
+    }
+
+    #[test]
+    fn briefing_enter_advances_to_infiltration() {
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('1'))); // go to mission board
+        app.update(key(KeyCode::Enter));     // start first mission -> briefing
+        app.update(key(KeyCode::Enter));     // advance to infiltration
+        assert_eq!(app.screen, Screen::Infiltration);
     }
 }

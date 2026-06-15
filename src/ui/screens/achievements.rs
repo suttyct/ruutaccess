@@ -8,7 +8,7 @@ use ratatui::{
 use crate::app::App;
 use crate::ui::theme;
 
-pub fn render(frame: &mut Frame, _app: &App) {
+pub fn render(frame: &mut Frame, _app: &mut App) {
     let area = frame.area();
 
     frame.render_widget(

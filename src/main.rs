@@ -41,33 +41,22 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<()> 
     let mut app = App::new();
 
     loop {
-        terminal.draw(|frame| ui::render(frame, &app))?;
+        terminal.draw(|frame| ui::render(frame, &mut app))?;
 
         let timeout = tick_rate.saturating_sub(last_tick.elapsed());
         if event::poll(timeout)? {
             if let CrosstermEvent::Key(key) = event::read()? {
-                if app.screen == app::Screen::Infiltration {
-                    if let Some(ref mut editor) = app.infiltration_editor {
-                        let ev = editor.handle_key(key);
-                        // EngineEvent::WriteQuit / Quit handled in Plan 3
-                        let _ = ev;
-                    } else {
-                        app.update(Event::Key(key));
-                    }
-                } else {
-                    app.update(Event::Key(key));
-                }
+                app.update(Event::Key(key));
             }
         }
 
         if last_tick.elapsed() >= tick_rate {
-            app.update(Event::Tick);
+            let delta = last_tick.elapsed().as_secs_f64();
             last_tick = Instant::now();
+            app.tick(delta);
         }
 
-        if app.should_quit {
-            break;
-        }
+        if app.should_quit { break; }
     }
     Ok(())
 }

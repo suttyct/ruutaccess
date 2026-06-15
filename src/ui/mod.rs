@@ -7,13 +7,16 @@ use ratatui::{
 };
 use crate::app::{App, Screen};
 
-pub fn render(frame: &mut Frame, app: &App) {
+pub fn render(frame: &mut Frame, app: &mut App) {
     match app.screen {
         Screen::MainMenu => screens::main_menu::render(frame, app),
         Screen::MissionBoard => screens::mission_board::render(frame, app),
         Screen::SkillTree => screens::skill_tree::render(frame, app),
         Screen::Achievements => screens::achievements::render(frame, app),
+        Screen::Briefing => screens::briefing::render(frame, app),
         Screen::Infiltration => screens::infiltration::render(frame, app),
+        Screen::Exfil => screens::exfil::render(frame, app),
+        Screen::Debrief => screens::debrief::render(frame, app),
     }
 }
 

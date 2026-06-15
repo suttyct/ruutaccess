@@ -15,7 +15,7 @@ const MENU_ITEMS: &[(&str, &str)] = &[
     ("[q]", "DISCONNECT"),
 ];
 
-pub fn render(frame: &mut Frame, app: &App) {
+pub fn render(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
 
     // Fill background
