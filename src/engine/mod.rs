@@ -341,6 +341,16 @@ impl Editor {
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.op_redo();
             }
+            KeyCode::Char('v') => {
+                self.mode = Mode::Visual;
+                self.visual_anchor = Some(self.cursor);
+                self.visual_line = false;
+            }
+            KeyCode::Char('V') => {
+                self.mode = Mode::VisualLine;
+                self.visual_anchor = Some(self.cursor);
+                self.visual_line = true;
+            }
             _ => {}
         }
         EngineEvent::None
@@ -376,7 +386,71 @@ impl Editor {
         }
         EngineEvent::None
     }
-    fn handle_visual(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
+    fn handle_visual(&mut self, key: KeyEvent) -> EngineEvent {
+        match key.code {
+            KeyCode::Esc => {
+                self.mode = Mode::Normal;
+                self.visual_anchor = None;
+            }
+            // Motions extend the selection
+            KeyCode::Char('h') | KeyCode::Left  => self.motion_h(),
+            KeyCode::Char('l') | KeyCode::Right => self.motion_l(),
+            KeyCode::Char('j') | KeyCode::Down  => self.motion_j(),
+            KeyCode::Char('k') | KeyCode::Up    => self.motion_k(),
+            KeyCode::Char('w') => self.motion_w(),
+            KeyCode::Char('b') => self.motion_b(),
+            KeyCode::Char('e') => self.motion_e(),
+            KeyCode::Char('0') => self.motion_0(),
+            KeyCode::Char('$') => self.motion_dollar(),
+            KeyCode::Char('G') => self.motion_G(),
+            KeyCode::Char('g') => self.motion_gg(),
+
+            // Operators on the selection
+            KeyCode::Char('d') | KeyCode::Char('x') => {
+                if let Some(anchor) = self.visual_anchor.take() {
+                    let linewise = self.visual_line;
+                    let (start, end) = if anchor <= self.cursor {
+                        (anchor, self.cursor)
+                    } else {
+                        (self.cursor, anchor)
+                    };
+                    self.push_undo();
+                    let deleted = self.delete_range(start, end, linewise);
+                    self.yank_buf = deleted;
+                    self.yank_linewise = linewise;
+                }
+                self.mode = Mode::Normal;
+            }
+            KeyCode::Char('y') => {
+                if let Some(anchor) = self.visual_anchor.take() {
+                    let linewise = self.visual_line;
+                    let (start, end) = if anchor <= self.cursor {
+                        (anchor, self.cursor)
+                    } else {
+                        (self.cursor, anchor)
+                    };
+                    self.yank_range(start, end, linewise);
+                }
+                self.mode = Mode::Normal;
+            }
+            KeyCode::Char('c') => {
+                if let Some(anchor) = self.visual_anchor.take() {
+                    let (start, end) = if anchor <= self.cursor {
+                        (anchor, self.cursor)
+                    } else {
+                        (self.cursor, anchor)
+                    };
+                    self.push_undo();
+                    let deleted = self.delete_range(start, end, false);
+                    self.yank_buf = deleted;
+                    self.yank_linewise = false;
+                }
+                self.mode = Mode::Insert;
+            }
+            _ => {}
+        }
+        EngineEvent::None
+    }
     fn handle_command(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
 
     // --- Public read-only API ---
@@ -989,5 +1063,56 @@ mod tests {
         press(&mut ed, KeyCode::Char('('));
         assert_eq!(ed.lines()[0], "foo()");
         assert_eq!(ed.mode(), &Mode::Insert);
+    }
+
+    #[test]
+    fn v_enters_visual_mode() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('v'));
+        assert_eq!(ed.mode(), &Mode::Visual);
+        assert_eq!(ed.visual_anchor, Some((0, 0)));
+    }
+
+    #[test]
+    fn visual_d_deletes_selection() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('v'));
+        press(&mut ed, KeyCode::Char('l'));
+        press(&mut ed, KeyCode::Char('l'));
+        press(&mut ed, KeyCode::Char('l'));
+        press(&mut ed, KeyCode::Char('l')); // anchor=col0, cursor=col4 → selects "hello"
+        press(&mut ed, KeyCode::Char('d'));
+        assert_eq!(ed.lines()[0], " world");
+        assert_eq!(ed.mode(), &Mode::Normal);
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn V_selects_line_and_delete_removes_it() {
+        let mut ed = Editor::new("foo\nbar\nbaz");
+        press(&mut ed, KeyCode::Char('V'));
+        assert_eq!(ed.mode(), &Mode::VisualLine);
+        press(&mut ed, KeyCode::Char('d'));
+        assert_eq!(ed.lines(), &["bar", "baz"]);
+    }
+
+    #[test]
+    fn visual_y_yanks_without_deleting() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('v'));
+        press(&mut ed, KeyCode::Char('$'));
+        press(&mut ed, KeyCode::Char('y'));
+        assert_eq!(ed.lines()[0], "hello world"); // unchanged
+        assert!(!ed.yank_buf.is_empty());
+        assert_eq!(ed.mode(), &Mode::Normal);
+    }
+
+    #[test]
+    fn visual_esc_returns_to_normal() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('v'));
+        press(&mut ed, KeyCode::Esc);
+        assert_eq!(ed.mode(), &Mode::Normal);
+        assert_eq!(ed.visual_anchor, None);
     }
 }
