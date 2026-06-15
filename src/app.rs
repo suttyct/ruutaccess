@@ -126,23 +126,27 @@ impl App {
     }
 
     fn award_xp_if_succeeded(&mut self) {
-        if let Some(runner) = &self.runner {
-            if runner.succeeded {
-                let xp = runner.xp_earned;
-                let mission_id = runner.mission.mission.id.clone();
-                let hints_used = runner.hints_used;
-                let hints_revealed = runner.hints_revealed;
-                self.player.add_xp(xp);
-                self.player.mark_mission_complete(&mission_id);
-                if hints_used == 0 {
-                    self.player.earn_achievement("ghost");
-                }
-                if hints_revealed == 0 {
-                    self.player.earn_achievement("blind_run");
-                }
-                let _ = self.player.save();
-            }
+        let Some(runner) = &mut self.runner else { return; };
+        if !runner.succeeded { return; }
+
+        let xp = runner.xp_earned;
+        let mission_id = runner.mission.mission.id.clone();
+        let hints_used = runner.hints_used;
+        let hints_revealed = runner.hints_revealed;
+        let skills: Vec<String> = runner.editor.skills_used.drain(..).collect();
+
+        self.player.add_xp(xp);
+        self.player.mark_mission_complete(&mission_id);
+        for skill in skills {
+            self.player.unlock_skill(&skill);
         }
+        if hints_used == 0 {
+            self.player.earn_achievement("ghost");
+        }
+        if hints_revealed == 0 {
+            self.player.earn_achievement("blind_run");
+        }
+        let _ = self.player.save();
     }
 
     fn handle_mission_key(&mut self, key: KeyEvent) {
@@ -320,5 +324,21 @@ mod tests {
         app.update(key(KeyCode::Enter));     // start first mission -> briefing
         app.update(key(KeyCode::Enter));     // advance to infiltration
         assert_eq!(app.screen, Screen::Infiltration);
+    }
+
+    #[test]
+    fn skills_transferred_on_mission_complete() {
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('1')));
+        app.update(key(KeyCode::Enter));
+        if let Some(runner) = &mut app.runner {
+            runner.editor.track_skill("hjkl");
+            runner.editor.track_skill("insert");
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+        }
+        app.award_xp_if_succeeded();
+        assert!(app.player.unlocked_skills.contains(&"hjkl".to_string()));
+        assert!(app.player.unlocked_skills.contains(&"insert".to_string()));
     }
 }
