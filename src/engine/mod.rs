@@ -104,6 +104,7 @@ impl Editor {
                 for _ in 0..count {
                     self.motion_find(ch, forward, till);
                 }
+                self.track_skill("fFtT");
             }
             return EngineEvent::None;
         }
@@ -121,6 +122,7 @@ impl Editor {
             if let Some(op) = self.pending_op.take() {
                 match (scope, key.code) {
                     ('i', KeyCode::Char('w')) => {
+                        self.track_skill("ciw");
                         match op {
                             'c' => self.op_ciw(),
                             'd' => {
@@ -146,22 +148,22 @@ impl Editor {
                             _ => {}
                         }
                     }
-                    ('i', KeyCode::Char('"'))  => { self.op_text_object(op, '"', '"', true); }
-                    ('a', KeyCode::Char('"'))  => { self.op_text_object(op, '"', '"', false); }
-                    ('i', KeyCode::Char('\'')) => { self.op_text_object(op, '\'', '\'', true); }
-                    ('a', KeyCode::Char('\'')) => { self.op_text_object(op, '\'', '\'', false); }
-                    ('i', KeyCode::Char('{')) => { self.op_text_object(op, '{', '}', true); }
-                    ('i', KeyCode::Char('}')) => { self.op_text_object(op, '{', '}', true); }
-                    ('a', KeyCode::Char('{')) => { self.op_text_object(op, '{', '}', false); }
-                    ('a', KeyCode::Char('}')) => { self.op_text_object(op, '{', '}', false); }
-                    ('i', KeyCode::Char('(')) => { self.op_text_object(op, '(', ')', true); }
-                    ('i', KeyCode::Char(')')) => { self.op_text_object(op, '(', ')', true); }
-                    ('a', KeyCode::Char('(')) => { self.op_text_object(op, '(', ')', false); }
-                    ('a', KeyCode::Char(')')) => { self.op_text_object(op, '(', ')', false); }
-                    ('i', KeyCode::Char('[')) => { self.op_text_object(op, '[', ']', true); }
-                    ('i', KeyCode::Char(']')) => { self.op_text_object(op, '[', ']', true); }
-                    ('a', KeyCode::Char('[')) => { self.op_text_object(op, '[', ']', false); }
-                    ('a', KeyCode::Char(']')) => { self.op_text_object(op, '[', ']', false); }
+                    ('i', KeyCode::Char('"'))  => { self.track_skill("text_objects"); self.op_text_object(op, '"', '"', true); }
+                    ('a', KeyCode::Char('"'))  => { self.track_skill("text_objects"); self.op_text_object(op, '"', '"', false); }
+                    ('i', KeyCode::Char('\'')) => { self.track_skill("text_objects"); self.op_text_object(op, '\'', '\'', true); }
+                    ('a', KeyCode::Char('\'')) => { self.track_skill("text_objects"); self.op_text_object(op, '\'', '\'', false); }
+                    ('i', KeyCode::Char('{')) => { self.track_skill("text_objects"); self.op_text_object(op, '{', '}', true); }
+                    ('i', KeyCode::Char('}')) => { self.track_skill("text_objects"); self.op_text_object(op, '{', '}', true); }
+                    ('a', KeyCode::Char('{')) => { self.track_skill("text_objects"); self.op_text_object(op, '{', '}', false); }
+                    ('a', KeyCode::Char('}')) => { self.track_skill("text_objects"); self.op_text_object(op, '{', '}', false); }
+                    ('i', KeyCode::Char('(')) => { self.track_skill("text_objects"); self.op_text_object(op, '(', ')', true); }
+                    ('i', KeyCode::Char(')')) => { self.track_skill("text_objects"); self.op_text_object(op, '(', ')', true); }
+                    ('a', KeyCode::Char('(')) => { self.track_skill("text_objects"); self.op_text_object(op, '(', ')', false); }
+                    ('a', KeyCode::Char(')')) => { self.track_skill("text_objects"); self.op_text_object(op, '(', ')', false); }
+                    ('i', KeyCode::Char('[')) => { self.track_skill("text_objects"); self.op_text_object(op, '[', ']', true); }
+                    ('i', KeyCode::Char(']')) => { self.track_skill("text_objects"); self.op_text_object(op, '[', ']', true); }
+                    ('a', KeyCode::Char('[')) => { self.track_skill("text_objects"); self.op_text_object(op, '[', ']', false); }
+                    ('a', KeyCode::Char(']')) => { self.track_skill("text_objects"); self.op_text_object(op, '[', ']', false); }
                     _ => {}
                 }
             }
@@ -244,15 +246,19 @@ impl Editor {
         }
 
         let count = self.get_count();
+        if count > 1 {
+            self.track_skill("count_prefix");
+        }
         match key.code {
-            KeyCode::Char('h') | KeyCode::Left  => { for _ in 0..count { self.motion_h(); } }
-            KeyCode::Char('l') | KeyCode::Right => { for _ in 0..count { self.motion_l(); } }
-            KeyCode::Char('j') | KeyCode::Down  => { for _ in 0..count { self.motion_j(); } }
-            KeyCode::Char('k') | KeyCode::Up    => { for _ in 0..count { self.motion_k(); } }
-            KeyCode::Char('0') => self.motion_0(),
-            KeyCode::Char('$') => self.motion_dollar(),
-            KeyCode::Char('g') => self.motion_gg(), // treat single g as gg for now
+            KeyCode::Char('h') | KeyCode::Left  => { self.track_skill("hjkl"); for _ in 0..count { self.motion_h(); } }
+            KeyCode::Char('l') | KeyCode::Right => { self.track_skill("hjkl"); for _ in 0..count { self.motion_l(); } }
+            KeyCode::Char('j') | KeyCode::Down  => { self.track_skill("hjkl"); for _ in 0..count { self.motion_j(); } }
+            KeyCode::Char('k') | KeyCode::Up    => { self.track_skill("hjkl"); for _ in 0..count { self.motion_k(); } }
+            KeyCode::Char('0') => { self.track_skill("zero_dollar"); self.motion_0(); }
+            KeyCode::Char('$') => { self.track_skill("zero_dollar"); self.motion_dollar(); }
+            KeyCode::Char('g') => { self.track_skill("gg_G"); self.motion_gg(); }
             KeyCode::Char('G') => {
+                self.track_skill("gg_G");
                 if count > 1 {
                     let target = (count - 1).min(self.lines.len().saturating_sub(1));
                     self.cursor.0 = target;
@@ -262,34 +268,38 @@ impl Editor {
                 }
             }
             // Mode switches
-            KeyCode::Char('i') => { self.mode = Mode::Insert; }
+            KeyCode::Char('i') => { self.track_skill("insert"); self.mode = Mode::Insert; }
             KeyCode::Char('a') => {
+                self.track_skill("insert");
                 let max = self.line_char_len(self.cursor.0);
                 self.cursor.1 = (self.cursor.1 + 1).min(max);
                 self.mode = Mode::Insert;
             }
-            KeyCode::Char('I') => { self.motion_0(); self.mode = Mode::Insert; }
-            KeyCode::Char('A') => { self.motion_dollar_insert(); self.mode = Mode::Insert; }
+            KeyCode::Char('I') => { self.track_skill("I_A_O"); self.motion_0(); self.mode = Mode::Insert; }
+            KeyCode::Char('A') => { self.track_skill("I_A_O"); self.motion_dollar_insert(); self.mode = Mode::Insert; }
             KeyCode::Char('o') => {
+                self.track_skill("insert");
                 self.push_undo();
                 self.open_line_below();
                 self.mode = Mode::Insert;
             }
             KeyCode::Char('O') => {
+                self.track_skill("I_A_O");
                 self.push_undo();
                 self.open_line_above();
                 self.mode = Mode::Insert;
             }
-            KeyCode::Char('w') => { for _ in 0..count { self.motion_w(); } }
-            KeyCode::Char('b') => { for _ in 0..count { self.motion_b(); } }
-            KeyCode::Char('e') => { for _ in 0..count { self.motion_e(); } }
-            KeyCode::Char('f') => { self.pending_find_op = Some((true, false)); }
-            KeyCode::Char('F') => { self.pending_find_op = Some((false, false)); }
-            KeyCode::Char('t') => { self.pending_find_op = Some((true, true)); }
-            KeyCode::Char('T') => { self.pending_find_op = Some((false, true)); }
-            KeyCode::Char(';') => { for _ in 0..count { self.motion_semicolon(); } }
-            KeyCode::Char(',') => { for _ in 0..count { self.motion_comma(); } }
+            KeyCode::Char('w') => { self.track_skill("w_b_e"); for _ in 0..count { self.motion_w(); } }
+            KeyCode::Char('b') => { self.track_skill("w_b_e"); for _ in 0..count { self.motion_b(); } }
+            KeyCode::Char('e') => { self.track_skill("w_b_e"); for _ in 0..count { self.motion_e(); } }
+            KeyCode::Char('f') => { self.track_skill("fFtT"); self.pending_find_op = Some((true, false)); }
+            KeyCode::Char('F') => { self.track_skill("fFtT"); self.pending_find_op = Some((false, false)); }
+            KeyCode::Char('t') => { self.track_skill("fFtT"); self.pending_find_op = Some((true, true)); }
+            KeyCode::Char('T') => { self.track_skill("fFtT"); self.pending_find_op = Some((false, true)); }
+            KeyCode::Char(';') => { self.track_skill("semicolon"); for _ in 0..count { self.motion_semicolon(); } }
+            KeyCode::Char(',') => { self.track_skill("semicolon"); for _ in 0..count { self.motion_comma(); } }
             KeyCode::Char('x') => {
+                self.track_skill("x");
                 for _ in 0..count { self.op_x(); }
             }
             KeyCode::Char('X') => {
@@ -303,6 +313,7 @@ impl Editor {
             KeyCode::Char('d') => {
                 if self.pending_op == Some('d') {
                     self.pending_op = None;
+                    self.track_skill("dd_yy_p");
                     self.op_dd(count);
                 } else {
                     self.pending_op = Some('d');
@@ -311,6 +322,7 @@ impl Editor {
             KeyCode::Char('y') => {
                 if self.pending_op == Some('y') {
                     self.pending_op = None;
+                    self.track_skill("dd_yy_p");
                     self.op_yy(count);
                 } else {
                     self.pending_op = Some('y');
@@ -342,21 +354,25 @@ impl Editor {
                 self.clamp_col();
             }
             KeyCode::Char('p') => {
+                self.track_skill("dd_yy_p");
                 for _ in 0..count { self.op_p(); }
             }
             KeyCode::Char('P') => {
+                self.track_skill("dd_yy_p");
                 for _ in 0..count { self.op_P(); }
             }
-            KeyCode::Char('u') => { self.op_undo(); }
+            KeyCode::Char('u') => { self.track_skill("undo"); self.op_undo(); }
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.op_redo();
             }
             KeyCode::Char('v') => {
+                self.track_skill("visual");
                 self.mode = Mode::Visual;
                 self.visual_anchor = Some(self.cursor);
                 self.visual_line = false;
             }
             KeyCode::Char('V') => {
+                self.track_skill("visual");
                 self.mode = Mode::VisualLine;
                 self.visual_anchor = Some(self.cursor);
                 self.visual_line = true;
@@ -373,6 +389,7 @@ impl Editor {
     fn handle_insert(&mut self, key: KeyEvent) -> EngineEvent {
         match key.code {
             KeyCode::Esc => {
+                self.track_skill("escape");
                 self.mode = Mode::Normal;
                 // vim moves cursor back one after leaving insert (if possible)
                 if self.cursor.1 > 0 {
@@ -493,13 +510,24 @@ impl Editor {
 
     fn execute_command(&mut self, cmd: &str) -> EngineEvent {
         match cmd {
-            "wq" | "wq!" | "x" => EngineEvent::WriteQuit,
-            "q!" | "q" => EngineEvent::Quit,
+            "wq" | "wq!" | "x" => {
+                self.track_skill("wq");
+                EngineEvent::WriteQuit
+            }
+            "q!" | "q" => {
+                self.track_skill("wq");
+                EngineEvent::Quit
+            }
             "w" => {
                 self.status = "written".to_string();
                 EngineEvent::None
             }
             _ if cmd.starts_with("s/") || cmd.starts_with("%s/") => {
+                if cmd.starts_with("%s/") {
+                    self.track_skill("global_sub");
+                } else {
+                    self.track_skill("substitute");
+                }
                 self.execute_substitute(cmd);
                 EngineEvent::None
             }
@@ -1278,5 +1306,34 @@ mod tests {
         assert_eq!(ed.skills_used.len(), 2);
         assert!(ed.skills_used.contains(&"hjkl".to_string()));
         assert!(ed.skills_used.contains(&"w_b_e".to_string()));
+    }
+
+    #[test]
+    fn hjkl_usage_tracked() {
+        let mut ed = Editor::new("line one\nline two\n");
+        press(&mut ed, KeyCode::Char('j'));
+        assert!(ed.skills_used.contains(&"hjkl".to_string()));
+    }
+
+    #[test]
+    fn dd_tracks_dd_yy_p() {
+        let mut ed = Editor::new("line one\nline two\n");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('d'));
+        assert!(ed.skills_used.contains(&"dd_yy_p".to_string()));
+    }
+
+    #[test]
+    fn substitute_command_tracked() {
+        let mut ed = Editor::new("hello world\n");
+        cmd(&mut ed, "s/hello/hi");
+        assert!(ed.skills_used.contains(&"substitute".to_string()));
+    }
+
+    #[test]
+    fn global_sub_command_tracked() {
+        let mut ed = Editor::new("foo\nfoo\n");
+        cmd(&mut ed, "%s/foo/bar/g");
+        assert!(ed.skills_used.contains(&"global_sub".to_string()));
     }
 }
