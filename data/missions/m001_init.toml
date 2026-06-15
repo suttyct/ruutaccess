@@ -1,0 +1,44 @@
+[mission]
+id = "m001_init"
+title = "First Contact"
+pack = "core"
+tier = "script_kiddie"
+xp_reward = 100
+time_par = 60
+
+[story]
+contact = "CIPHER"
+briefing = """
+Welcome, new recruit. Your first task is simple.
+We need you to change the agent codename in this
+file from GHOST to PHANTOM. Navigate and edit.
+"""
+success_msg = "Clean entry. Welcome to the network."
+fail_msg = "Signal lost. Try again."
+
+[editor]
+filename = "agent.conf"
+starting_buffer = """codename = GHOST
+status = active
+clearance = 1
+"""
+
+[objective]
+description = "Change GHOST to PHANTOM"
+validator = "exact"
+expected_buffer = """codename = PHANTOM
+status = active
+clearance = 1
+"""
+
+[[hints]]
+text = "Move right with l, then use x to delete a character"
+xp_cost = 0
+
+[[hints]]
+text = "Use fG to jump to G, then cw to change the word"
+xp_cost = 50
+
+[[hints]]
+text = "Press fG then cw then type PHANTOM then Esc, then :wq"
+xp_cost = 100

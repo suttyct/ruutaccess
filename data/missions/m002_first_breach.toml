@@ -1,0 +1,41 @@
+[mission]
+id = "m002_first_breach"
+title = "First Breach"
+pack = "core"
+tier = "script_kiddie"
+xp_reward = 150
+time_par = 90
+
+[story]
+contact = "CIPHER"
+briefing = """
+MegaCorp's access log controls who gets in.
+We need to add our agent to the approved list.
+Navigate to the end of the file and add a new entry.
+"""
+success_msg = "Access granted. They won't know until morning."
+fail_msg = "Intrusion detected. Abort."
+
+[editor]
+filename = "access.log"
+starting_buffer = """APPROVED: AGENT_7
+APPROVED: AGENT_12
+APPROVED: AGENT_3
+"""
+
+[objective]
+description = "Add 'APPROVED: PHANTOM' as a new line"
+validator = "pattern"
+expected_patterns = ["APPROVED: PHANTOM"]
+
+[[hints]]
+text = "Press G to jump to the last line"
+xp_cost = 0
+
+[[hints]]
+text = "Press o to open a new line below and enter Insert mode"
+xp_cost = 50
+
+[[hints]]
+text = "Press G then o then type APPROVED: PHANTOM then Esc then :wq"
+xp_cost = 100

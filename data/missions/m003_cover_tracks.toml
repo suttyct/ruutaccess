@@ -1,0 +1,47 @@
+[mission]
+id = "m003_cover_tracks"
+title = "Cover Your Tracks"
+pack = "core"
+tier = "script_kiddie"
+xp_reward = 200
+time_par = 120
+
+[story]
+contact = "CIPHER"
+briefing = """
+You left a debug flag enabled. If they find it,
+the whole operation is blown. Delete that line
+before the morning audit runs.
+"""
+success_msg = "Tracks covered. No trace."
+fail_msg = "Audit found the flag. Mission failed."
+
+[editor]
+filename = "server.conf"
+starting_buffer = """hostname = prod-server-01
+port = 443
+debug = true
+log_level = warn
+timeout = 30
+"""
+
+[objective]
+description = "Delete the line 'debug = true'"
+validator = "exact"
+expected_buffer = """hostname = prod-server-01
+port = 443
+log_level = warn
+timeout = 30
+"""
+
+[[hints]]
+text = "Navigate to the debug line with j (move down)"
+xp_cost = 0
+
+[[hints]]
+text = "Use dd to delete the current line"
+xp_cost = 50
+
+[[hints]]
+text = "Press jj then dd then :wq"
+xp_cost = 100
