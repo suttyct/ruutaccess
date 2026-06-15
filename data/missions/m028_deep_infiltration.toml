@@ -1,0 +1,53 @@
+[mission]
+id = "m028_deep_infiltration"
+title = "Deep Infiltration"
+pack = "core"
+tier = "elite"
+xp_reward = 650
+time_par = 180
+
+[story]
+contact = "PHANTOM"
+briefing = """
+The target database config has multiple layers of
+wrong values. Fix the connection string, update
+the password, and remove the debug flag.
+Three operations. All must succeed.
+No partial credit.
+"""
+success_msg = "Database config clean. Connection established."
+fail_msg = "Config still broken. Connection refused."
+
+[editor]
+filename = "database.conf"
+starting_buffer = """[database]
+host = "localhost"
+port = 5432
+user = "admin"
+pass = "CHANGEME"
+db   = "production"
+debug = true
+"""
+
+[objective]
+description = "Change host to 'db.nexus.internal', pass to 'Xk9secure', delete the debug line"
+validator = "exact"
+expected_buffer = """[database]
+host = "db.nexus.internal"
+port = 5432
+user = "admin"
+pass = "Xk9secure"
+db   = "production"
+"""
+
+[[hints]]
+text = "Three operations: change host (ci\"), change pass value (ciw), delete debug line (dd)."
+xp_cost = 0
+
+[[hints]]
+text = "Line 2: ci\" for host. Line 5: fC ciw for pass value. Line 7: dd for debug line."
+xp_cost = 50
+
+[[hints]]
+text = "Press 2G ci\" type db.nexus.internal Esc then 5G fC ciw type Xk9secure Esc then 7G dd then :wq"
+xp_cost = 100

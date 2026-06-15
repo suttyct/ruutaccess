@@ -1,0 +1,49 @@
+[mission]
+id = "m020_visual_replace"
+title = "Visual Replace"
+pack = "core"
+tier = "grey_hat"
+xp_reward = 350
+time_par = 150
+
+[story]
+contact = "ORACLE"
+briefing = """
+A section of the auth manifest must be replaced
+entirely. Select the two obsolete lines in Visual
+Line mode and change them to the new values.
+Precision and speed — the window is narrow.
+"""
+success_msg = "Auth manifest updated. New tokens active."
+fail_msg = "Old tokens still present. Auth rejected."
+
+[editor]
+filename = "auth.conf"
+starting_buffer = """[tokens]
+ACTIVE=true
+TOKEN_A=legacy-token-001
+TOKEN_B=legacy-token-002
+EXPIRES=never
+"""
+
+[objective]
+description = "Replace TOKEN_A and TOKEN_B lines with new values"
+validator = "exact"
+expected_buffer = """[tokens]
+ACTIVE=true
+TOKEN_A=next-gen-alpha
+TOKEN_B=next-gen-beta
+EXPIRES=never
+"""
+
+[[hints]]
+text = "Navigate to the TOKEN_A line with 3G (line 3)."
+xp_cost = 0
+
+[[hints]]
+text = "On TOKEN_A line, navigate to the value with fe then ciw to change it, then j and same for TOKEN_B."
+xp_cost = 50
+
+[[hints]]
+text = "Press 3G fe ciw type next-gen-alpha Esc then j fe ciw type next-gen-beta Esc then :wq"
+xp_cost = 100

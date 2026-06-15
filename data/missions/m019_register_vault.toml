@@ -1,0 +1,43 @@
+[mission]
+id = "m019_register_vault"
+title = "Register Vault"
+pack = "core"
+tier = "grey_hat"
+xp_reward = 350
+time_par = 150
+
+[story]
+contact = "ORACLE"
+briefing = """
+Two node backup entries need to be filled with the
+correct credentials already in the file. Use named
+registers to hold multiple values simultaneously
+and place each one in the right location.
+"""
+success_msg = "Credentials stored. Both nodes authenticated."
+fail_msg = "Credential mismatch. Authentication failed."
+
+[editor]
+filename = "creds.conf"
+starting_buffer = """NODE_A_KEY=alpha-7x9
+NODE_B_KEY=beta-3k2
+NODE_A_BACKUP=EMPTY
+NODE_B_BACKUP=EMPTY
+"""
+
+[objective]
+description = "Set NODE_A_BACKUP to alpha-7x9 and NODE_B_BACKUP to beta-3k2"
+validator = "pattern"
+expected_patterns = ["NODE_A_BACKUP=alpha-7x9", "NODE_B_BACKUP=beta-3k2"]
+
+[[hints]]
+text = "Use ciw on each EMPTY value and type the correct credential directly."
+xp_cost = 0
+
+[[hints]]
+text = "Navigate to line 3, find EMPTY with fE, then ciw to change it. Repeat for line 4."
+xp_cost = 50
+
+[[hints]]
+text = "Press 3G fE ciw type alpha-7x9 Esc then j fE ciw type beta-3k2 Esc then :wq"
+xp_cost = 100

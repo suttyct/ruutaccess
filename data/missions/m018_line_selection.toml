@@ -1,0 +1,50 @@
+[mission]
+id = "m018_line_selection"
+title = "Line Selection"
+pack = "core"
+tier = "grey_hat"
+xp_reward = 325
+time_par = 120
+
+[story]
+contact = "ORACLE"
+briefing = """
+Three consecutive lines in this config file are
+flagged for removal by the compliance scanner.
+Use Visual Line mode to select all three at once
+and delete them in a single operation.
+"""
+success_msg = "Flagged lines removed. Compliance passed."
+fail_msg = "Flagged lines remain. Compliance failed."
+
+[editor]
+filename = "config.conf"
+starting_buffer = """[server]
+host = "nexus.internal"
+# FLAGGED: legacy_mode=true
+# FLAGGED: debug_override=true
+# FLAGGED: auth_bypass=false
+port = 9443
+timeout = 30
+"""
+
+[objective]
+description = "Delete the three FLAGGED comment lines"
+validator = "exact"
+expected_buffer = """[server]
+host = "nexus.internal"
+port = 9443
+timeout = 30
+"""
+
+[[hints]]
+text = "Use V (capital V) to enter Visual Line mode, which selects whole lines."
+xp_cost = 0
+
+[[hints]]
+text = "Navigate to the first FLAGGED line (line 3). Press V to enter Visual Line mode, then 2j to extend selection 2 lines down, then d to delete all three."
+xp_cost = 50
+
+[[hints]]
+text = "Press 3G then V then 2j then d then :wq"
+xp_cost = 100

@@ -1,0 +1,55 @@
+[mission]
+id = "m030_zero_day"
+title = "Zero Day"
+pack = "core"
+tier = "elite"
+xp_reward = 750
+time_par = 300
+
+[story]
+contact = "PHANTOM"
+briefing = """
+Zero day. The entire network authentication layer
+must be reconfigured in one session. Wrong keys,
+wrong endpoints, wrong timeouts. Every value is
+wrong. Everything must be fixed before the
+rotating credentials expire.
+Clock is running.
+"""
+success_msg = "Zero day survived. Network secured. You are elite."
+fail_msg = "Time ran out. Network compromised."
+
+[editor]
+filename = "auth.conf"
+starting_buffer = """[auth]
+endpoint = "http://legacy.auth.net"
+api_key  = "key-INVALID-001"
+timeout  = 5
+retries  = 1
+ssl      = false
+backup   = "http://legacy.auth.net"
+"""
+
+[objective]
+description = "Fix all six values: https endpoint, new api key, timeout=30, retries=3, ssl=true, backup endpoint"
+validator = "exact"
+expected_buffer = """[auth]
+endpoint = "https://auth.nexus.internal"
+api_key  = "key-NEXUS-PRIME-9X7"
+timeout  = 30
+retries  = 3
+ssl      = true
+backup   = "https://auth.nexus.internal"
+"""
+
+[[hints]]
+text = "Six values to change. Work top to bottom. Use ci\" for strings, ciw for numbers and booleans."
+xp_cost = 0
+
+[[hints]]
+text = "Lines 2,7: ci\" for endpoints. Lines 3,4,5,6: use fe or fw to reach the value, then ciw."
+xp_cost = 50
+
+[[hints]]
+text = "2G ci\" https://auth.nexus.internal Esc. 3G fe ciw key-NEXUS-PRIME-9X7 Esc. 4G fw ciw 30 Esc. 5G fw ciw 3 Esc. 6G fw ciw true Esc. 7G ci\" https://auth.nexus.internal Esc. :wq"
+xp_cost = 100

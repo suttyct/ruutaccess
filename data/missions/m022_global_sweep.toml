@@ -1,0 +1,47 @@
+[mission]
+id = "m022_global_sweep"
+title = "Global Sweep"
+pack = "core"
+tier = "white_hat"
+xp_reward = 425
+time_par = 120
+
+[story]
+contact = "VECTOR"
+briefing = """
+The entire config file uses the old server name.
+It needs to be updated everywhere in one sweep.
+Using line-by-line substitution would take too long.
+Deploy the global substitute across all lines at once.
+"""
+success_msg = "All references updated. Migration complete."
+fail_msg = "Old server name still present. Migration failed."
+
+[editor]
+filename = "cluster.conf"
+starting_buffer = """primary=old-server.net
+backup=old-server.net
+monitor=old-server.net:9090
+alerts=old-server.net/alerts
+"""
+
+[objective]
+description = "Replace all occurrences of 'old-server.net' with 'nexus-prime.net'"
+validator = "exact"
+expected_buffer = """primary=nexus-prime.net
+backup=nexus-prime.net
+monitor=nexus-prime.net:9090
+alerts=nexus-prime.net/alerts
+"""
+
+[[hints]]
+text = "The % address in a substitute command means 'all lines'."
+xp_cost = 0
+
+[[hints]]
+text = "Use :%s/old-server.net/nexus-prime.net/g to replace all occurrences across all lines."
+xp_cost = 50
+
+[[hints]]
+text = "Type :%s/old-server.net/nexus-prime.net/g then Enter then :wq"
+xp_cost = 100

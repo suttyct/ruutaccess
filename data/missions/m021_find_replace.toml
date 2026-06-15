@@ -1,0 +1,47 @@
+[mission]
+id = "m021_find_replace"
+title = "Find and Replace"
+pack = "core"
+tier = "white_hat"
+xp_reward = 400
+time_par = 90
+
+[story]
+contact = "VECTOR"
+briefing = """
+The staging environment leaked into the production
+config. The environment tag on line one must be
+corrected. Use the substitute command — this is
+what separates professionals from amateurs.
+"""
+success_msg = "Environment corrected. Prod config clean."
+fail_msg = "Staging still present. Config poisoned."
+
+[editor]
+filename = "env.conf"
+starting_buffer = """ENV=staging
+HOST=staging.nexus.internal
+LOG_PATH=/var/log/staging/app.log
+MODE=production
+"""
+
+[objective]
+description = "Replace 'staging' with 'prod' on line 1 only"
+validator = "exact"
+expected_buffer = """ENV=prod
+HOST=staging.nexus.internal
+LOG_PATH=/var/log/staging/app.log
+MODE=production
+"""
+
+[[hints]]
+text = "The :s command substitutes text on the current line only."
+xp_cost = 0
+
+[[hints]]
+text = "Use :s/staging/prod/ to replace the first occurrence of 'staging' on the current line."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then type :s/staging/prod/ then Enter then :wq"
+xp_cost = 100

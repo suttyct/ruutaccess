@@ -1,0 +1,45 @@
+[mission]
+id = "m025_the_multiplier"
+title = "The Multiplier"
+pack = "core"
+tier = "white_hat"
+xp_reward = 425
+time_par = 120
+
+[story]
+contact = "VECTOR"
+briefing = """
+The network config needs two additional identical
+route entries cloned from the template at the top.
+Use count-prefix yank to grab two lines at once,
+then paste them at the end of the file.
+"""
+success_msg = "Routes cloned. Redundancy achieved."
+fail_msg = "Route table incomplete. Single point of failure."
+
+[editor]
+filename = "routes.conf"
+starting_buffer = """ROUTE via=nexus-a metric=10
+ROUTE via=nexus-b metric=20
+"""
+
+[objective]
+description = "Duplicate both ROUTE lines so the file has 4 entries total"
+validator = "exact"
+expected_buffer = """ROUTE via=nexus-a metric=10
+ROUTE via=nexus-b metric=20
+ROUTE via=nexus-a metric=10
+ROUTE via=nexus-b metric=20
+"""
+
+[[hints]]
+text = "2yy yanks 2 lines at once into the yank register."
+xp_cost = 0
+
+[[hints]]
+text = "Press gg then 2yy to yank both lines, then G to jump to the end, then p to paste below."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then 2yy then G then p then :wq"
+xp_cost = 100

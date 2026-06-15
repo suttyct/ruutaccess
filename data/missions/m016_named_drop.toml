@@ -1,0 +1,45 @@
+[mission]
+id = "m016_named_drop"
+title = "Named Drop"
+pack = "core"
+tier = "grey_hat"
+xp_reward = 325
+time_par = 120
+
+[story]
+contact = "ORACLE"
+briefing = """
+Two relay entries need to mirror the shadow node's
+address. Yank the shadow line into a named register,
+then paste it over the placeholder entries.
+Named registers let you keep multiple yanks in flight.
+"""
+success_msg = "Relays synchronised. Shadow node mirrored."
+fail_msg = "Relay mismatch. Mirror failed."
+
+[editor]
+filename = "shadow.conf"
+starting_buffer = """SHADOW=nexus.phantom
+RELAY_1=placeholder
+RELAY_2=placeholder
+"""
+
+[objective]
+description = "Replace both RELAY lines with the SHADOW line value"
+validator = "exact"
+expected_buffer = """SHADOW=nexus.phantom
+RELAY_1=nexus.phantom
+RELAY_2=nexus.phantom
+"""
+
+[[hints]]
+text = "Yank the first line into named register a with \"ayy."
+xp_cost = 0
+
+[[hints]]
+text = "Press \"ayy to yank line 1 to register a. Then for each RELAY line: position on it, dd to delete, \"ap to paste from register a."
+xp_cost = 50
+
+[[hints]]
+text = "Press \"ayy then j dd \"ap then dd \"ap then :wq"
+xp_cost = 100

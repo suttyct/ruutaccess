@@ -1,0 +1,48 @@
+[mission]
+id = "m024_mass_delete"
+title = "Mass Delete"
+pack = "core"
+tier = "white_hat"
+xp_reward = 400
+time_par = 90
+
+[story]
+contact = "VECTOR"
+briefing = """
+An audit dump has five consecutive junk lines
+that need to be wiped before we can forward
+the log. Count prefix deletion removes them
+all in one keystroke.
+"""
+success_msg = "Junk lines cleared. Audit log forwarded."
+fail_msg = "Junk lines remain. Audit log rejected."
+
+[editor]
+filename = "audit.log"
+starting_buffer = """[AUDIT] session=active user=phantom
+JUNK: corrupted_frame_001
+JUNK: corrupted_frame_002
+JUNK: corrupted_frame_003
+JUNK: corrupted_frame_004
+JUNK: corrupted_frame_005
+[AUDIT] session=closed timestamp=1705276800
+"""
+
+[objective]
+description = "Delete the 5 JUNK lines (lines 2-6)"
+validator = "exact"
+expected_buffer = """[AUDIT] session=active user=phantom
+[AUDIT] session=closed timestamp=1705276800
+"""
+
+[[hints]]
+text = "Use a count prefix with dd: Ndd deletes N lines at once."
+xp_cost = 0
+
+[[hints]]
+text = "Navigate to the first JUNK line with 2G, then press 5dd to delete all five JUNK lines at once."
+xp_cost = 50
+
+[[hints]]
+text = "Press 2G then 5dd then :wq"
+xp_cost = 100

@@ -1,0 +1,43 @@
+[mission]
+id = "m023_three_forward"
+title = "Three Forward"
+pack = "core"
+tier = "white_hat"
+xp_reward = 400
+time_par = 90
+
+[story]
+contact = "VECTOR"
+briefing = """
+A misconfigured token sits exactly three words
+into the first line. Count prefixes let you
+jump directly to the target without pressing
+w three separate times.
+"""
+success_msg = "Token updated. Authentication accepted."
+fail_msg = "Wrong token. Authentication rejected."
+
+[editor]
+filename = "tokens.conf"
+starting_buffer = """API key=WRONG_TOKEN scope=read expiry=30d
+BACKUP key=correct-key scope=admin expiry=90d
+"""
+
+[objective]
+description = "Change WRONG_TOKEN to CORRECT_TOKEN"
+validator = "exact"
+expected_buffer = """API key=CORRECT_TOKEN scope=read expiry=30d
+BACKUP key=correct-key scope=admin expiry=90d
+"""
+
+[[hints]]
+text = "Count prefixes let you skip multiple words at once: 3w moves 3 words forward."
+xp_cost = 0
+
+[[hints]]
+text = "Press gg then 3w to jump to the third word, then ciw to change it."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then 3w then ciw then type CORRECT_TOKEN then Esc then :wq"
+xp_cost = 100

@@ -1,0 +1,48 @@
+[mission]
+id = "m029_ghost_protocol"
+title = "Ghost Protocol"
+pack = "core"
+tier = "elite"
+xp_reward = 700
+time_par = 240
+
+[story]
+contact = "PHANTOM"
+briefing = """
+Ghost protocol. You are erasing yourself from the
+system. The access log must show no trace of your
+presence. Three lines reference your codename.
+Find them. Delete them. Leave nothing.
+"""
+success_msg = "Traces erased. You were never here."
+fail_msg = "Trace remains. Identity exposed."
+
+[editor]
+filename = "access.log"
+starting_buffer = """[2024-01-15 09:00] user=sysadmin action=login
+[2024-01-15 09:01] user=phantom action=login
+[2024-01-15 09:15] user=sysadmin action=read file=config.conf
+[2024-01-15 09:22] user=phantom action=write file=payload.sh
+[2024-01-15 09:30] user=sysadmin action=logout
+[2024-01-15 09:31] user=phantom action=logout
+"""
+
+[objective]
+description = "Delete all three lines containing 'user=phantom'"
+validator = "exact"
+expected_buffer = """[2024-01-15 09:00] user=sysadmin action=login
+[2024-01-15 09:15] user=sysadmin action=read file=config.conf
+[2024-01-15 09:30] user=sysadmin action=logout
+"""
+
+[[hints]]
+text = "Three lines need to be deleted. Lines 2, 4, and 6 contain user=phantom."
+xp_cost = 0
+
+[[hints]]
+text = "Delete line 2 first with 2G dd. After deletion lines shift — the next phantom line is now line 3. Use 3G dd. Then 4G dd."
+xp_cost = 50
+
+[[hints]]
+text = "Press 2G dd then 3G dd then 4G dd then :wq"
+xp_cost = 100

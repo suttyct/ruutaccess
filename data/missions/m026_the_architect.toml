@@ -1,0 +1,51 @@
+[mission]
+id = "m026_the_architect"
+title = "The Architect"
+pack = "core"
+tier = "elite"
+xp_reward = 600
+time_par = 180
+
+[story]
+contact = "PHANTOM"
+briefing = """
+This is not a drill. The target config controls
+the entire mesh network. Three values are wrong:
+host, port, and mode. All three must be corrected
+before the next heartbeat. Move with precision.
+"""
+success_msg = "Mesh reconfigured. Network under control."
+fail_msg = "Misconfiguration detected. Failsafe triggered."
+
+[editor]
+filename = "mesh.conf"
+starting_buffer = """[mesh]
+host = "decommissioned.host"
+port = 80
+mode = "passive"
+timeout = 30
+retries = 3
+"""
+
+[objective]
+description = "Change host to 'nexus.mesh.internal', port to 443, mode to 'active'"
+validator = "exact"
+expected_buffer = """[mesh]
+host = "nexus.mesh.internal"
+port = 443
+mode = "active"
+timeout = 30
+retries = 3
+"""
+
+[[hints]]
+text = "Three separate changes: hostname (ci\"), port number (ciw), mode string (ci\")."
+xp_cost = 0
+
+[[hints]]
+text = "Line 2: ci\" change hostname. Line 3: w ciw change port. Line 4: ci\" change mode."
+xp_cost = 50
+
+[[hints]]
+text = "Press 2G ci\" type nexus.mesh.internal Esc. Then j w ciw type 443 Esc. Then j ci\" type active Esc. Then :wq"
+xp_cost = 100

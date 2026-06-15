@@ -1,0 +1,45 @@
+[mission]
+id = "m017_visual_strike"
+title = "Visual Strike"
+pack = "core"
+tier = "grey_hat"
+xp_reward = 325
+time_par = 120
+
+[story]
+contact = "ORACLE"
+briefing = """
+A log dump contains a corrupted block in the middle.
+The corrupt section starts after the timestamp bracket
+and runs to the end of the line. Select it precisely
+with visual mode and delete it in one motion.
+"""
+success_msg = "Corrupt block excised. Log clean."
+fail_msg = "Corruption remains. Log integrity broken."
+
+[editor]
+filename = "system.log"
+starting_buffer = """[2024-01-15] CORRUPTED_DATA_XK9MNPQ
+[2024-01-15] OK: auth=passed
+[2024-01-15] OK: sync=complete
+"""
+
+[objective]
+description = "Remove ' CORRUPTED_DATA_XK9MNPQ' from line 1 — keep only '[2024-01-15]'"
+validator = "exact"
+expected_buffer = """[2024-01-15]
+[2024-01-15] OK: auth=passed
+[2024-01-15] OK: sync=complete
+"""
+
+[[hints]]
+text = "Enter visual mode with v, then extend the selection to end of line with $."
+xp_cost = 0
+
+[[hints]]
+text = "Press gg to go to line 1. Find the ] with f] then move one right with l. Press v then $ then d to select to end of line and delete."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then f] then l then v then $ then d then :wq"
+xp_cost = 100

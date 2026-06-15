@@ -1,0 +1,51 @@
+[mission]
+id = "m027_pattern_sweep"
+title = "Pattern Sweep"
+pack = "core"
+tier = "elite"
+xp_reward = 600
+time_par = 150
+
+[story]
+contact = "PHANTOM"
+briefing = """
+A misconfigured deployment pushed the wrong
+environment tag across the entire cluster manifest.
+Every node shows 'canary' but should show 'stable'.
+One command. All lines. No exceptions.
+"""
+success_msg = "All nodes marked stable. Rollout approved."
+fail_msg = "Canary tag remains. Rollout blocked."
+
+[editor]
+filename = "cluster.yaml"
+starting_buffer = """nodes:
+  - id: node-01 env: canary
+  - id: node-02 env: canary
+  - id: node-03 env: canary
+  - id: node-04 env: canary
+  - id: node-05 env: canary
+"""
+
+[objective]
+description = "Replace all 'canary' with 'stable' across all lines"
+validator = "exact"
+expected_buffer = """nodes:
+  - id: node-01 env: stable
+  - id: node-02 env: stable
+  - id: node-03 env: stable
+  - id: node-04 env: stable
+  - id: node-05 env: stable
+"""
+
+[[hints]]
+text = "All five node lines need the same change. One global substitute handles it."
+xp_cost = 0
+
+[[hints]]
+text = "Use :%s/canary/stable/g to replace all occurrences across all lines simultaneously."
+xp_cost = 50
+
+[[hints]]
+text = "Type :%s/canary/stable/g then Enter then :wq"
+xp_cost = 100
