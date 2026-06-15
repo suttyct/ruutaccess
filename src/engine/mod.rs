@@ -47,6 +47,7 @@ pub struct Editor {
     pub(crate) status: String,
     pub(crate) pending_find_op: Option<(bool, bool)>,
     pub(crate) pending_text_obj: Option<char>,
+    pub skills_used: Vec<String>,
 }
 
 impl Editor {
@@ -76,6 +77,13 @@ impl Editor {
             status: String::new(),
             pending_find_op: None,
             pending_text_obj: None,
+            skills_used: Vec::new(),
+        }
+    }
+
+    pub fn track_skill(&mut self, id: &str) {
+        if !self.skills_used.iter().any(|s| s == id) {
+            self.skills_used.push(id.to_string());
         }
     }
 
@@ -1259,5 +1267,16 @@ mod tests {
         assert_eq!(ed.mode(), &Mode::Command);
         press(&mut ed, KeyCode::Esc);
         assert_eq!(ed.mode(), &Mode::Normal);
+    }
+
+    #[test]
+    fn track_skill_deduplicates() {
+        let mut ed = Editor::new("hello");
+        ed.track_skill("hjkl");
+        ed.track_skill("hjkl");
+        ed.track_skill("w_b_e");
+        assert_eq!(ed.skills_used.len(), 2);
+        assert!(ed.skills_used.contains(&"hjkl".to_string()));
+        assert!(ed.skills_used.contains(&"w_b_e".to_string()));
     }
 }
