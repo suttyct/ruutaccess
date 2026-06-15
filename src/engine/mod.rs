@@ -7,7 +7,7 @@ pub mod widget;
 
 pub use modes::Mode;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::HashMap;
 use std::collections::VecDeque;
 
@@ -114,11 +114,6 @@ impl Editor {
             }
         }
 
-        // Pending op + motion stub
-        if self.pending_op.take().is_some() {
-            return EngineEvent::None;
-        }
-
         // Esc clears everything
         if key.code == KeyCode::Esc {
             self.pending_op = None;
@@ -174,6 +169,53 @@ impl Editor {
             KeyCode::Char('T') => { self.pending_find_op = Some((false, true)); }
             KeyCode::Char(';') => { for _ in 0..count { self.motion_semicolon(); } }
             KeyCode::Char(',') => { for _ in 0..count { self.motion_comma(); } }
+            KeyCode::Char('x') => {
+                for _ in 0..count { self.op_x(); }
+            }
+            KeyCode::Char('X') => {
+                // delete char before cursor
+                self.push_undo();
+                if self.cursor.1 > 0 {
+                    self.cursor.1 -= 1;
+                    self.op_x();
+                }
+            }
+            KeyCode::Char('d') => {
+                if self.pending_op == Some('d') {
+                    self.pending_op = None;
+                    self.op_dd(count);
+                } else {
+                    self.pending_op = Some('d');
+                }
+            }
+            KeyCode::Char('y') => {
+                if self.pending_op == Some('y') {
+                    self.pending_op = None;
+                    self.op_yy(count);
+                } else {
+                    self.pending_op = Some('y');
+                }
+            }
+            KeyCode::Char('D') => {
+                // delete from cursor to end of line
+                self.push_undo();
+                let (row, col) = self.cursor;
+                let chars: Vec<char> = self.lines[row].chars().collect();
+                self.yank_buf = vec![chars[col..].iter().collect()];
+                self.yank_linewise = false;
+                self.lines[row] = chars[..col].iter().collect();
+                self.clamp_col();
+            }
+            KeyCode::Char('p') => {
+                for _ in 0..count { self.op_p(); }
+            }
+            KeyCode::Char('P') => {
+                for _ in 0..count { self.op_P(); }
+            }
+            KeyCode::Char('u') => { self.op_undo(); }
+            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.op_redo();
+            }
             _ => {}
         }
         EngineEvent::None
@@ -614,6 +656,59 @@ mod tests {
         // comma should reverse: find 'X' going backward from col 3 → finds col 1
         press(&mut ed, KeyCode::Char(','));
         assert_eq!(ed.cursor(), (0, 1));
+    }
+
+    #[test]
+    fn x_deletes_char_under_cursor() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('x'));
+        assert_eq!(ed.lines()[0], "ello");
+    }
+
+    #[test]
+    fn dd_deletes_current_line() {
+        let mut ed = Editor::new("foo\nbar\nbaz");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('d'));
+        assert_eq!(ed.lines(), &["bar", "baz"]);
+    }
+
+    #[test]
+    fn dd_on_last_line_leaves_empty_line() {
+        let mut ed = Editor::new("only");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('d'));
+        assert_eq!(ed.lines(), &[""]);
+    }
+
+    #[test]
+    fn yy_then_p_pastes_below() {
+        let mut ed = Editor::new("foo\nbar");
+        press(&mut ed, KeyCode::Char('y'));
+        press(&mut ed, KeyCode::Char('y'));
+        press(&mut ed, KeyCode::Char('p'));
+        assert_eq!(ed.lines(), &["foo", "foo", "bar"]);
+    }
+
+    #[test]
+    fn u_undoes_last_change() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('d'));
+        assert_eq!(ed.lines(), &[""]);
+        press(&mut ed, KeyCode::Char('u'));
+        assert_eq!(ed.lines(), &["hello"]);
+    }
+
+    #[test]
+    fn ctrl_r_redoes() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('u'));
+        assert_eq!(ed.lines(), &["hello"]);
+        ed.handle_key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL));
+        assert_eq!(ed.lines(), &[""]);
     }
 
     #[test]
