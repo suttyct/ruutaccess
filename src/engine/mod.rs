@@ -136,6 +136,22 @@ impl Editor {
                             _ => {}
                         }
                     }
+                    ('i', KeyCode::Char('"'))  => { self.op_text_object(op, '"', '"', true); }
+                    ('a', KeyCode::Char('"'))  => { self.op_text_object(op, '"', '"', false); }
+                    ('i', KeyCode::Char('\'')) => { self.op_text_object(op, '\'', '\'', true); }
+                    ('a', KeyCode::Char('\'')) => { self.op_text_object(op, '\'', '\'', false); }
+                    ('i', KeyCode::Char('{')) => { self.op_text_object(op, '{', '}', true); }
+                    ('i', KeyCode::Char('}')) => { self.op_text_object(op, '{', '}', true); }
+                    ('a', KeyCode::Char('{')) => { self.op_text_object(op, '{', '}', false); }
+                    ('a', KeyCode::Char('}')) => { self.op_text_object(op, '{', '}', false); }
+                    ('i', KeyCode::Char('(')) => { self.op_text_object(op, '(', ')', true); }
+                    ('i', KeyCode::Char(')')) => { self.op_text_object(op, '(', ')', true); }
+                    ('a', KeyCode::Char('(')) => { self.op_text_object(op, '(', ')', false); }
+                    ('a', KeyCode::Char(')')) => { self.op_text_object(op, '(', ')', false); }
+                    ('i', KeyCode::Char('[')) => { self.op_text_object(op, '[', ']', true); }
+                    ('i', KeyCode::Char(']')) => { self.op_text_object(op, '[', ']', true); }
+                    ('a', KeyCode::Char('[')) => { self.op_text_object(op, '[', ']', false); }
+                    ('a', KeyCode::Char(']')) => { self.op_text_object(op, '[', ']', false); }
                     _ => {}
                 }
             }
@@ -931,5 +947,47 @@ mod tests {
         press(&mut ed, KeyCode::Char('w'));
         assert_eq!(ed.lines()[0], " world");
         assert_eq!(ed.mode(), &Mode::Normal);
+    }
+
+    #[test]
+    fn ci_double_quote_changes_inside_quotes() {
+        let mut ed = Editor::new(r#"say "hello" there"#);
+        ed.cursor = (0, 6); // inside the quotes
+        press(&mut ed, KeyCode::Char('c'));
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Char('"'));
+        assert_eq!(ed.lines()[0], r#"say "" there"#);
+        assert_eq!(ed.mode(), &Mode::Insert);
+    }
+
+    #[test]
+    fn di_parens_deletes_inside_parens() {
+        let mut ed = Editor::new("fn(arg1, arg2)");
+        ed.cursor = (0, 5);
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Char('('));
+        assert_eq!(ed.lines()[0], "fn()");
+    }
+
+    #[test]
+    fn da_braces_deletes_including_braces() {
+        let mut ed = Editor::new("x = {a: 1}");
+        ed.cursor = (0, 6);
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('a'));
+        press(&mut ed, KeyCode::Char('{'));
+        assert_eq!(ed.lines()[0], "x = ");
+    }
+
+    #[test]
+    fn ci_parens_enters_insert_mode() {
+        let mut ed = Editor::new("foo(bar)");
+        ed.cursor = (0, 5);
+        press(&mut ed, KeyCode::Char('c'));
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Char('('));
+        assert_eq!(ed.lines()[0], "foo()");
+        assert_eq!(ed.mode(), &Mode::Insert);
     }
 }

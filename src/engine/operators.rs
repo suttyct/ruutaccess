@@ -194,6 +194,88 @@ impl Editor {
         self.status = "yanked".to_string();
     }
 
+    /// Find (start_col, end_col) of a surrounding pair on the current line.
+    /// `inner=true` returns the range INSIDE the delimiters.
+    /// `inner=false` returns the range INCLUDING the delimiters.
+    /// Returns None if the pair cannot be found around the cursor.
+    pub(crate) fn find_pair_range(
+        &self,
+        open: char,
+        close: char,
+        inner: bool,
+    ) -> Option<(usize, usize)> {
+        let (row, col) = self.cursor;
+        let chars: Vec<char> = self.lines[row].chars().collect();
+        let same_delim = open == close; // for quotes
+
+        // For quotes: find the enclosing pair by scanning both sides
+        // For brackets: find the innermost open before cursor, then matching close
+        let open_pos = if same_delim {
+            // Find the nearest quote to the left (at or before col)
+            chars[..=col.min(chars.len().saturating_sub(1))]
+                .iter()
+                .rposition(|&c| c == open)
+        } else {
+            chars[..=col.min(chars.len().saturating_sub(1))]
+                .iter()
+                .rposition(|&c| c == open)
+        }?;
+
+        // Find the closing delimiter after open_pos
+        let search_start = if same_delim { open_pos + 1 } else { open_pos + 1 };
+        let close_pos = chars[search_start..]
+            .iter()
+            .position(|&c| c == close)
+            .map(|p| search_start + p)?;
+
+        // The cursor must be between open_pos and close_pos (inclusive)
+        if col < open_pos || col > close_pos {
+            return None;
+        }
+
+        if inner {
+            if open_pos + 1 > close_pos { return None; }
+            let inner_end = close_pos.saturating_sub(1);
+            if open_pos + 1 > inner_end + 1 { return None; }
+            Some((open_pos + 1, inner_end))
+        } else {
+            Some((open_pos, close_pos))
+        }
+    }
+
+    /// Apply operator to a character text object (quote or bracket pair).
+    pub(crate) fn op_text_object(
+        &mut self,
+        op: char,
+        open: char,
+        close: char,
+        inner: bool,
+    ) {
+        let range = self.find_pair_range(open, close, inner);
+        if let Some((start_col, end_col)) = range {
+            let row = self.cursor.0;
+            let start = (row, start_col);
+            let end = (row, end_col);
+            self.push_undo();
+            match op {
+                'd' | 'c' => {
+                    let deleted = self.delete_range(start, end, false);
+                    self.yank_buf = deleted;
+                    self.yank_linewise = false;
+                    if op == 'c' {
+                        self.mode = super::modes::Mode::Insert;
+                    }
+                }
+                'y' => {
+                    // For yank, undo the push_undo (we don't want a yank to be undoable)
+                    self.undo_stack.pop_back();
+                    self.yank_range(start, end, false);
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// ciw — change inner word (deletes word under cursor, enters Insert)
     pub(crate) fn op_ciw(&mut self) {
         let (row, col) = self.cursor;
