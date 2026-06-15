@@ -84,9 +84,36 @@ impl Mission {
 
 pub fn builtin_missions() -> Vec<(&'static str, &'static str)> {
     vec![
-        ("m001_init",         include_str!("../../data/missions/m001_init.toml")),
-        ("m002_first_breach", include_str!("../../data/missions/m002_first_breach.toml")),
-        ("m003_cover_tracks", include_str!("../../data/missions/m003_cover_tracks.toml")),
+        ("m001_init",              include_str!("../../data/missions/m001_init.toml")),
+        ("m002_first_breach",      include_str!("../../data/missions/m002_first_breach.toml")),
+        ("m003_cover_tracks",      include_str!("../../data/missions/m003_cover_tracks.toml")),
+        ("m004_corrupted_payload", include_str!("../../data/missions/m004_corrupted_payload.toml")),
+        ("m005_signal_patch",      include_str!("../../data/missions/m005_signal_patch.toml")),
+        ("m006_word_hunter",       include_str!("../../data/missions/m006_word_hunter.toml")),
+        ("m007_lines_edge",        include_str!("../../data/missions/m007_lines_edge.toml")),
+        ("m008_top_floor",         include_str!("../../data/missions/m008_top_floor.toml")),
+        ("m009_clone_protocol",    include_str!("../../data/missions/m009_clone_protocol.toml")),
+        ("m010_keyword_swap",      include_str!("../../data/missions/m010_keyword_swap.toml")),
+        ("m011_character_hunt",    include_str!("../../data/missions/m011_character_hunt.toml")),
+        ("m012_semicolon_protocol",include_str!("../../data/missions/m012_semicolon_protocol.toml")),
+        ("m013_quote_surgery",     include_str!("../../data/missions/m013_quote_surgery.toml")),
+        ("m014_inner_block",       include_str!("../../data/missions/m014_inner_block.toml")),
+        ("m015_the_repeater",      include_str!("../../data/missions/m015_the_repeater.toml")),
+        ("m016_named_drop",        include_str!("../../data/missions/m016_named_drop.toml")),
+        ("m017_visual_strike",     include_str!("../../data/missions/m017_visual_strike.toml")),
+        ("m018_line_selection",    include_str!("../../data/missions/m018_line_selection.toml")),
+        ("m019_register_vault",    include_str!("../../data/missions/m019_register_vault.toml")),
+        ("m020_visual_replace",    include_str!("../../data/missions/m020_visual_replace.toml")),
+        ("m021_find_replace",      include_str!("../../data/missions/m021_find_replace.toml")),
+        ("m022_global_sweep",      include_str!("../../data/missions/m022_global_sweep.toml")),
+        ("m023_three_forward",     include_str!("../../data/missions/m023_three_forward.toml")),
+        ("m024_mass_delete",       include_str!("../../data/missions/m024_mass_delete.toml")),
+        ("m025_the_multiplier",    include_str!("../../data/missions/m025_the_multiplier.toml")),
+        ("m026_the_architect",     include_str!("../../data/missions/m026_the_architect.toml")),
+        ("m027_pattern_sweep",     include_str!("../../data/missions/m027_pattern_sweep.toml")),
+        ("m028_deep_infiltration", include_str!("../../data/missions/m028_deep_infiltration.toml")),
+        ("m029_ghost_protocol",    include_str!("../../data/missions/m029_ghost_protocol.toml")),
+        ("m030_zero_day",          include_str!("../../data/missions/m030_zero_day.toml")),
     ]
 }
 
@@ -151,9 +178,9 @@ xp_cost = 0
     }
 
     #[test]
-    fn load_builtin_missions_returns_three() {
+    fn load_builtin_missions_returns_thirty() {
         let missions = load_builtin_missions();
-        assert_eq!(missions.len(), 3);
+        assert_eq!(missions.len(), 30);
     }
 
     #[test]
@@ -161,7 +188,7 @@ xp_cost = 0
         let missions = load_builtin_missions();
         let ids: Vec<&str> = missions.iter().map(|m| m.mission.id.as_str()).collect();
         assert!(ids.contains(&"m001_init"));
-        assert!(ids.contains(&"m002_first_breach"));
-        assert!(ids.contains(&"m003_cover_tracks"));
+        assert!(ids.contains(&"m015_the_repeater"));
+        assert!(ids.contains(&"m030_zero_day"));
     }
 }
