@@ -1,0 +1,48 @@
+[mission]
+id = "m008_top_floor"
+title = "Top Floor"
+pack = "core"
+tier = "rookie"
+xp_reward = 150
+time_par = 90
+
+[story]
+contact = "SHADOW"
+briefing = """
+This firewall config has a decommission notice
+appended at the bottom. It was left by the
+previous operator and will cause the parser to
+choke. Jump to the last line and delete it.
+"""
+success_msg = "Config clean. Firewall reloading."
+fail_msg = "Parser error. Notice still present."
+
+[editor]
+filename = "firewall.conf"
+starting_buffer = """[firewall.rules]
+allow 10.0.0.0/8
+allow 192.168.0.0/16
+deny all
+# DECOMMISSION THIS SERVER
+"""
+
+[objective]
+description = "Delete the last comment line"
+validator = "exact"
+expected_buffer = """[firewall.rules]
+allow 10.0.0.0/8
+allow 192.168.0.0/16
+deny all
+"""
+
+[[hints]]
+text = "Use G to jump directly to the last line of the file."
+xp_cost = 0
+
+[[hints]]
+text = "Press G to go to the last line, then dd to delete it."
+xp_cost = 50
+
+[[hints]]
+text = "Press G then dd then :wq"
+xp_cost = 100

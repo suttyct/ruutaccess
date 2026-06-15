@@ -1,0 +1,45 @@
+[mission]
+id = "m014_inner_block"
+title = "Inner Block"
+pack = "core"
+tier = "black_hat"
+xp_reward = 250
+time_par = 120
+
+[story]
+contact = "NEXUS"
+briefing = """
+The access control block contains a placeholder
+value from when the system was bootstrapped.
+Replace the contents of the block with the
+correct access level. Fast and clean.
+"""
+success_msg = "Access block updated. Control restored."
+fail_msg = "Placeholder still active. Access undefined."
+
+[editor]
+filename = "access.conf"
+starting_buffer = """ACCESS = {PLACEHOLDER}
+LEVEL = 5
+MODE = restricted
+"""
+
+[objective]
+description = "Replace PLACEHOLDER inside the braces with GRANTED"
+validator = "exact"
+expected_buffer = """ACCESS = {GRANTED}
+LEVEL = 5
+MODE = restricted
+"""
+
+[[hints]]
+text = "The target is inside curly braces { } on line 1."
+xp_cost = 0
+
+[[hints]]
+text = "Position cursor on line 1 and use ci{ to change the text inside the braces."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then ci{ then type GRANTED then Esc then :wq"
+xp_cost = 100

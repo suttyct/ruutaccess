@@ -1,0 +1,44 @@
+[mission]
+id = "m009_clone_protocol"
+title = "Clone Protocol"
+pack = "core"
+tier = "rookie"
+xp_reward = 175
+time_par = 90
+
+[story]
+contact = "SHADOW"
+briefing = """
+The access manifest needs a duplicate entry for
+the phantom agent. Their credentials are already
+in the file on line one. Yank that line and paste
+a copy at the bottom of the file.
+"""
+success_msg = "Manifest updated. Phantom has access."
+fail_msg = "Duplicate entry missing. Access denied."
+
+[editor]
+filename = "manifest.txt"
+starting_buffer = """AGENT=phantom
+CLEARANCE=5
+"""
+
+[objective]
+description = "Duplicate the AGENT=phantom line so it appears twice"
+validator = "exact"
+expected_buffer = """AGENT=phantom
+CLEARANCE=5
+AGENT=phantom
+"""
+
+[[hints]]
+text = "Use yy to yank the current line into the default register."
+xp_cost = 0
+
+[[hints]]
+text = "Yank line 1 with yy, move to line 2 with j, then paste below with p."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then yy then j then p then :wq"
+xp_cost = 100

@@ -1,0 +1,49 @@
+[mission]
+id = "m015_the_repeater"
+title = "The Repeater"
+pack = "core"
+tier = "black_hat"
+xp_reward = 275
+time_par = 120
+
+[story]
+contact = "NEXUS"
+briefing = """
+Four decoy entries are flagged as "fake" in the
+manifest. They all need to read "real" to pass
+the verification scan. Make the first change,
+then let the dot command repeat your work.
+"""
+success_msg = "All entries verified. Manifest accepted."
+fail_msg = "Still showing fake entries. Scan failed."
+
+[editor]
+filename = "manifest.conf"
+starting_buffer = """DECOY_1 = "fake"
+DECOY_2 = "fake"
+DECOY_3 = "fake"
+TARGET   = "fake"
+BACKUP   = "real"
+"""
+
+[objective]
+description = "Change all four 'fake' values to 'real'"
+validator = "exact"
+expected_buffer = """DECOY_1 = "real"
+DECOY_2 = "real"
+DECOY_3 = "real"
+TARGET   = "real"
+BACKUP   = "real"
+"""
+
+[[hints]]
+text = "Change the first 'fake' to 'real' using ci\" on line 1."
+xp_cost = 0
+
+[[hints]]
+text = "After the first change, press j then . to repeat the change on the next line."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then ci\" then type real then Esc then j. then j. then j. then :wq"
+xp_cost = 100

@@ -1,0 +1,43 @@
+[mission]
+id = "m011_character_hunt"
+title = "Character Hunt"
+pack = "core"
+tier = "black_hat"
+xp_reward = 225
+time_par = 90
+
+[story]
+contact = "NEXUS"
+briefing = """
+The relay config has a trailing entry that was
+never meant to go live. Find the comma that
+separates the real node from the junk and
+delete everything from there to end of line.
+"""
+success_msg = "Relay config trimmed. Single path active."
+fail_msg = "Extra relay still present. Traffic leak."
+
+[editor]
+filename = "relay.conf"
+starting_buffer = """relay_node=nexus.internal:8080,junk.relay:9090
+timeout=15
+"""
+
+[objective]
+description = "Remove ',junk.relay:9090' from the relay_node line"
+validator = "exact"
+expected_buffer = """relay_node=nexus.internal:8080
+timeout=15
+"""
+
+[[hints]]
+text = "Use f, to jump the cursor to the comma character."
+xp_cost = 0
+
+[[hints]]
+text = "Press f, to find the comma, then d$ to delete from there to end of line."
+xp_cost = 50
+
+[[hints]]
+text = "Press f, then d$ then :wq"
+xp_cost = 100

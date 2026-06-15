@@ -1,0 +1,45 @@
+[mission]
+id = "m013_quote_surgery"
+title = "Quote Surgery"
+pack = "core"
+tier = "black_hat"
+xp_reward = 250
+time_par = 90
+
+[story]
+contact = "NEXUS"
+briefing = """
+The server config still points to the decommissioned
+host. We need it redirected to the new node.
+Change the hostname value without touching the
+rest of the file. Precision cut only.
+"""
+success_msg = "Hostname updated. Traffic rerouted."
+fail_msg = "Old hostname still active. Traffic lost."
+
+[editor]
+filename = "server.conf"
+starting_buffer = """hostname = "old-server"
+port = 443
+env = "production"
+"""
+
+[objective]
+description = "Change the hostname from 'old-server' to 'nexus-prime'"
+validator = "exact"
+expected_buffer = """hostname = "nexus-prime"
+port = 443
+env = "production"
+"""
+
+[[hints]]
+text = "The target is inside double quotes on line 1."
+xp_cost = 0
+
+[[hints]]
+text = "With cursor anywhere on line 1, press ci\" to change the text inside the quotes."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg then ci\" then type nexus-prime then Esc then :wq"
+xp_cost = 100

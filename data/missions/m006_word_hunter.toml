@@ -1,0 +1,45 @@
+[mission]
+id = "m006_word_hunter"
+title = "Word Hunter"
+pack = "core"
+tier = "rookie"
+xp_reward = 150
+time_par = 90
+
+[story]
+contact = "SHADOW"
+briefing = """
+The routing table has a ghost entry — an old backup
+server that was decommissioned last month.
+Navigate word by word and delete the stale hostname
+before the traffic gets misdirected.
+"""
+success_msg = "Route clean. Traffic flowing to primary."
+fail_msg = "Ghost route still active. Try again."
+
+[editor]
+filename = "routes.conf"
+starting_buffer = """server backup-old primary.nexus.net
+timeout 30
+retries 3
+"""
+
+[objective]
+description = "Remove 'backup-old' from the server line"
+validator = "exact"
+expected_buffer = """server primary.nexus.net
+timeout 30
+retries 3
+"""
+
+[[hints]]
+text = "Use w to move forward one word at a time."
+xp_cost = 0
+
+[[hints]]
+text = "Navigate to 'backup-old' with w, then use dw to delete the word and its trailing space."
+xp_cost = 50
+
+[[hints]]
+text = "Press w then dw then :wq"
+xp_cost = 100

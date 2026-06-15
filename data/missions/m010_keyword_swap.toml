@@ -1,0 +1,45 @@
+[mission]
+id = "m010_keyword_swap"
+title = "Keyword Swap"
+pack = "core"
+tier = "rookie"
+xp_reward = 175
+time_par = 90
+
+[story]
+contact = "SHADOW"
+briefing = """
+The system status flag shows the wrong value.
+The agent is live and operational but the config
+says otherwise. Navigate to the status word and
+change it using a single efficient command.
+"""
+success_msg = "Status confirmed. Agent is live."
+fail_msg = "Status mismatch. System flagged it."
+
+[editor]
+filename = "status.conf"
+starting_buffer = """MODE: offline
+AGENT: phantom
+PRIORITY: normal
+"""
+
+[objective]
+description = "Change 'offline' to 'online'"
+validator = "exact"
+expected_buffer = """MODE: online
+AGENT: phantom
+PRIORITY: normal
+"""
+
+[[hints]]
+text = "Use w to move word by word toward the target."
+xp_cost = 0
+
+[[hints]]
+text = "Navigate to 'offline' with w w, then use ciw to change the word."
+xp_cost = 50
+
+[[hints]]
+text = "Press w w then ciw then type online then Esc then :wq"
+xp_cost = 100

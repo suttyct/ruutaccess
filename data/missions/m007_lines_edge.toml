@@ -1,0 +1,45 @@
+[mission]
+id = "m007_lines_edge"
+title = "Line's Edge"
+pack = "core"
+tier = "rookie"
+xp_reward = 150
+time_par = 75
+
+[story]
+contact = "SHADOW"
+briefing = """
+The decoy IP address is incomplete. An automated
+scanner will reject it unless the final octet is
+present. Append the missing digit to the end of
+the first line.
+"""
+success_msg = "Decoy IP accepted. Scanner fooled."
+fail_msg = "IP rejected. Scanner saw through it."
+
+[editor]
+filename = "decoy.conf"
+starting_buffer = """DECOY_IP=10.0.0.
+REAL_IP=192.168.1.100
+PORT=8080
+"""
+
+[objective]
+description = "Append '1' to the end of the DECOY_IP line"
+validator = "exact"
+expected_buffer = """DECOY_IP=10.0.0.1
+REAL_IP=192.168.1.100
+PORT=8080
+"""
+
+[[hints]]
+text = "Use $ to jump to the end of the current line."
+xp_cost = 0
+
+[[hints]]
+text = "Press A to enter Insert mode at the end of the line, type the missing digit."
+xp_cost = 50
+
+[[hints]]
+text = "Press A then type 1 then Esc then :wq"
+xp_cost = 100

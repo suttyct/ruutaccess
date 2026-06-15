@@ -1,0 +1,41 @@
+[mission]
+id = "m012_semicolon_protocol"
+title = "Semicolon Protocol"
+pack = "core"
+tier = "black_hat"
+xp_reward = 225
+time_par = 120
+
+[story]
+contact = "NEXUS"
+briefing = """
+The user list was bloated with test accounts.
+You need to strip the tail — keep only the first
+three legitimate users and delete the rest.
+Find the right comma and cut from there.
+"""
+success_msg = "User list sanitised. Audit will pass."
+fail_msg = "Test accounts still present. Audit failed."
+
+[editor]
+filename = "users.conf"
+starting_buffer = """users: admin,root,phantom,backup,test
+"""
+
+[objective]
+description = "Keep only 'admin,root,phantom' — remove ',backup,test'"
+validator = "exact"
+expected_buffer = """users: admin,root,phantom
+"""
+
+[[hints]]
+text = "Use f, to find the first comma, then ; to repeat the find forward."
+xp_cost = 0
+
+[[hints]]
+text = "Press f, to find comma after 'admin', then ; twice to reach comma after 'phantom', then d$ to delete the rest."
+xp_cost = 50
+
+[[hints]]
+text = "Press f, then ; then ; then d$ then :wq"
+xp_cost = 100

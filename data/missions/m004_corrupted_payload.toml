@@ -1,0 +1,47 @@
+[mission]
+id = "m004_corrupted_payload"
+title = "Corrupted Payload"
+pack = "core"
+tier = "script_kiddie"
+xp_reward = 120
+time_par = 45
+
+[story]
+contact = "CIPHER"
+briefing = """
+Our payload script was corrupted during transmission.
+A stray character slipped into line one.
+If it executes like this, the firewall will flag it.
+Remove the bad character before deployment.
+"""
+success_msg = "Payload clean. Deploying to target."
+fail_msg = "Still corrupted. Firewall detected it."
+
+[editor]
+filename = "payload.sh"
+starting_buffer = """#!/!bin/bash
+TARGET="vault-alpha"
+MODE="silent"
+TIMEOUT=30
+"""
+
+[objective]
+description = "Remove the stray ! from #!/!bin/bash to get #!/bin/bash"
+validator = "exact"
+expected_buffer = """#!/bin/bash
+TARGET="vault-alpha"
+MODE="silent"
+TIMEOUT=30
+"""
+
+[[hints]]
+text = "The stray ! is the 4th character on line 1. Use l to move right."
+xp_cost = 0
+
+[[hints]]
+text = "Position cursor on the second ! and press x to delete it."
+xp_cost = 50
+
+[[hints]]
+text = "Press gg 0 lll x then :wq"
+xp_cost = 100

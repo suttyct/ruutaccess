@@ -1,0 +1,47 @@
+[mission]
+id = "m005_signal_patch"
+title = "Signal Patch"
+pack = "core"
+tier = "script_kiddie"
+xp_reward = 120
+time_par = 60
+
+[story]
+contact = "CIPHER"
+briefing = """
+A relay node is broadcasting on the wrong port.
+The config is missing its port value entirely.
+Add the port number 4444 to complete the entry.
+Work fast — the window is closing.
+"""
+success_msg = "Relay locked in. Signal stable."
+fail_msg = "No port, no connection. Try again."
+
+[editor]
+filename = "relay.conf"
+starting_buffer = """HOSTNAME=nexus-relay
+PORT=
+PROTOCOL=tcp
+TIMEOUT=10
+"""
+
+[objective]
+description = "Add port number 4444 after PORT="
+validator = "exact"
+expected_buffer = """HOSTNAME=nexus-relay
+PORT=4444
+PROTOCOL=tcp
+TIMEOUT=10
+"""
+
+[[hints]]
+text = "Navigate to the PORT= line with j (move down)."
+xp_cost = 0
+
+[[hints]]
+text = "Move to the end of the PORT= line with $ then press a to append."
+xp_cost = 50
+
+[[hints]]
+text = "Press j then A then type 4444 then Esc then :wq"
+xp_cost = 100
