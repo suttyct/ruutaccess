@@ -106,12 +106,106 @@ impl Editor {
             }
         }
 
-        // Pending text obj stub
-        if self.pending_text_obj.is_some() {
-            if let KeyCode::Char(_) = key.code {
-                self.pending_text_obj = None;
+        // Text object: pending_op + 'i'/'a' → pending_text_obj; then one more key completes
+        if let Some(scope) = self.pending_text_obj.take() {
+            if let Some(op) = self.pending_op.take() {
+                match (scope, key.code) {
+                    ('i', KeyCode::Char('w')) => {
+                        match op {
+                            'c' => self.op_ciw(),
+                            'd' => {
+                                // diw: same as ciw but stay in Normal mode
+                                self.op_ciw();
+                                self.mode = Mode::Normal;
+                            }
+                            'y' => {
+                                // yiw: yank inner word
+                                let (row, col) = self.cursor;
+                                let chars: Vec<char> = self.lines[row].chars().collect();
+                                if !chars.is_empty() {
+                                    let at_col = col.min(chars.len().saturating_sub(1));
+                                    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+                                    let at_word = is_word(chars[at_col]);
+                                    let mut start = at_col;
+                                    while start > 0 && is_word(chars[start - 1]) == at_word { start -= 1; }
+                                    let mut end = at_col;
+                                    while end + 1 < chars.len() && is_word(chars[end + 1]) == at_word { end += 1; }
+                                    self.yank_range((row, start), (row, end), false);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            return EngineEvent::None;
+        }
+
+        // When pending_op is set, 'i' or 'a' sets pending_text_obj
+        if let Some(_op) = self.pending_op {
+            match key.code {
+                KeyCode::Char('i') => {
+                    self.pending_text_obj = Some('i');
+                    return EngineEvent::None;
+                }
+                KeyCode::Char('a') => {
+                    self.pending_text_obj = Some('a');
+                    return EngineEvent::None;
+                }
+                _ => {}
+            }
+        }
+
+        // Operator + motion: if pending_op is set and a motion key arrives, apply operator over range
+        if let Some(op) = self.pending_op {
+            let start = self.cursor;
+            let motion_key = key.code;
+            let motion_consumed = match motion_key {
+                KeyCode::Char('w') => { self.motion_w(); true }
+                KeyCode::Char('b') => { self.motion_b(); true }
+                KeyCode::Char('e') => { self.motion_e(); true }
+                KeyCode::Char('$') => { self.motion_dollar(); true }
+                KeyCode::Char('0') => { self.motion_0(); true }
+                KeyCode::Char('j') => { self.motion_j(); true }
+                KeyCode::Char('k') => { self.motion_k(); true }
+                _ => false,
+            };
+            if motion_consumed {
+                self.pending_op = None;
+                let mut end = self.cursor;
+                let linewise = matches!(motion_key, KeyCode::Char('j') | KeyCode::Char('k'));
+                // 'w' lands on first char of next word — range is exclusive of landing pos
+                // Adjust end to be inclusive of last deleted char
+                if motion_key == KeyCode::Char('w') && end.0 == start.0 && end.1 > start.1 {
+                    end.1 -= 1;
+                }
+                match op {
+                    'd' => {
+                        self.cursor = start;
+                        self.push_undo();
+                        let deleted = self.delete_range(start, end, linewise);
+                        self.yank_buf = deleted;
+                        self.yank_linewise = linewise;
+                    }
+                    'c' => {
+                        self.cursor = start;
+                        self.push_undo();
+                        let deleted = self.delete_range(start, end, false);
+                        self.yank_buf = deleted;
+                        self.yank_linewise = false;
+                        self.mode = Mode::Insert;
+                    }
+                    'y' => {
+                        self.cursor = start; // restore cursor for yank
+                        self.yank_range(start, end, linewise);
+                    }
+                    _ => {}
+                }
                 return EngineEvent::None;
             }
+            // Unrecognised key while op is pending — fall through to normal handling
+            // (d/y key handlers below will reset pending_op on second press)
         }
 
         // Esc clears everything
@@ -194,6 +288,21 @@ impl Editor {
                     self.op_yy(count);
                 } else {
                     self.pending_op = Some('y');
+                }
+            }
+            KeyCode::Char('c') => {
+                if self.pending_op == Some('c') {
+                    // cc — change line: delete line content, enter insert
+                    self.pending_op = None;
+                    self.push_undo();
+                    let row = self.cursor.0;
+                    self.yank_buf = vec![self.lines[row].clone()];
+                    self.yank_linewise = false;
+                    self.lines[row] = String::new();
+                    self.cursor = (row, 0);
+                    self.mode = Mode::Insert;
+                } else {
+                    self.pending_op = Some('c');
                 }
             }
             KeyCode::Char('D') => {
@@ -776,5 +885,51 @@ mod tests {
         assert_eq!(ed.lines()[1], "");
         assert_eq!(ed.mode(), &Mode::Insert);
         assert_eq!(ed.cursor(), (1, 0));
+    }
+
+    #[test]
+    fn dw_deletes_word_forward() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.lines()[0], "world");
+    }
+
+    #[test]
+    fn cw_deletes_word_and_enters_insert() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('c'));
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.mode(), &Mode::Insert);
+        assert_eq!(ed.lines()[0], "world");
+    }
+
+    #[test]
+    fn yw_yanks_word_without_deleting() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('y'));
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.lines()[0], "hello world"); // unchanged
+        assert_eq!(ed.yank_buf[0], "hello ");
+    }
+
+    #[test]
+    fn ciw_changes_inner_word() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('c'));
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.lines()[0], " world");
+        assert_eq!(ed.mode(), &Mode::Insert);
+    }
+
+    #[test]
+    fn diw_deletes_inner_word_stays_normal() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.lines()[0], " world");
+        assert_eq!(ed.mode(), &Mode::Normal);
     }
 }

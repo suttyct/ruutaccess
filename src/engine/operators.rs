@@ -129,4 +129,98 @@ impl Editor {
             self.clamp_col();
         }
     }
+
+    /// Delete characters from `from` to `to` inclusive on a single line,
+    /// or whole lines if `linewise` is true.
+    /// Returns the deleted content.
+    pub(crate) fn delete_range(
+        &mut self,
+        from: (usize, usize),
+        to: (usize, usize),
+        linewise: bool,
+    ) -> Vec<String> {
+        let start = from.min(to);
+        let end = from.max(to);
+        let (r1, c1) = start;
+        let (r2, c2) = end;
+        if linewise || r1 != r2 {
+            let deleted: Vec<String> = self.lines[r1..=r2].to_vec();
+            for _ in r1..=r2 {
+                if self.lines.len() > 1 {
+                    self.lines.remove(r1);
+                } else {
+                    self.lines[0] = String::new();
+                }
+            }
+            let last = self.lines.len().saturating_sub(1);
+            self.cursor = (r1.min(last), 0);
+            self.clamp_col();
+            deleted
+        } else {
+            // Same line
+            let chars: Vec<char> = self.lines[r1].chars().collect();
+            let end_col = (c2 + 1).min(chars.len());
+            let deleted: String = chars[c1..end_col].iter().collect();
+            let new_line: String = chars[..c1].iter()
+                .chain(chars[end_col..].iter())
+                .copied()
+                .collect();
+            self.lines[r1] = new_line;
+            self.cursor = (r1, c1);
+            self.clamp_col();
+            vec![deleted]
+        }
+    }
+
+    /// Yank characters from `from` to `to` without deleting.
+    pub(crate) fn yank_range(
+        &mut self,
+        from: (usize, usize),
+        to: (usize, usize),
+        linewise: bool,
+    ) {
+        let start = from.min(to);
+        let end = from.max(to);
+        let (r1, c1) = start;
+        let (r2, c2) = end;
+        if linewise || r1 != r2 {
+            self.yank_buf = self.lines[r1..=r2].to_vec();
+        } else {
+            let chars: Vec<char> = self.lines[r1].chars().collect();
+            let end_col = (c2 + 1).min(chars.len());
+            self.yank_buf = vec![chars[c1..end_col].iter().collect()];
+        }
+        self.yank_linewise = linewise;
+        self.status = "yanked".to_string();
+    }
+
+    /// ciw — change inner word (deletes word under cursor, enters Insert)
+    pub(crate) fn op_ciw(&mut self) {
+        let (row, col) = self.cursor;
+        let chars: Vec<char> = self.lines[row].chars().collect();
+        if chars.is_empty() {
+            self.mode = super::modes::Mode::Insert;
+            return;
+        }
+        let is_word = |c: char| c.is_alphanumeric() || c == '_';
+        let at_col = col.min(chars.len().saturating_sub(1));
+        let at_word = is_word(chars[at_col]);
+        let mut start = at_col;
+        while start > 0 && is_word(chars[start - 1]) == at_word {
+            start -= 1;
+        }
+        let mut end = at_col;
+        while end + 1 < chars.len() && is_word(chars[end + 1]) == at_word {
+            end += 1;
+        }
+        self.push_undo();
+        let new_line: String = chars[..start].iter()
+            .chain(chars[end + 1..].iter())
+            .copied()
+            .collect();
+        self.lines[row] = new_line;
+        self.cursor = (row, start);
+        self.clamp_col();
+        self.mode = super::modes::Mode::Insert;
+    }
 }
