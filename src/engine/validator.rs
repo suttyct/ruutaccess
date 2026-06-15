@@ -4,13 +4,15 @@ pub enum Validator {
     Pattern { patterns: Vec<String> },
 }
 
+fn normalise(s: &str) -> &str {
+    s.trim_end_matches('\n')
+}
+
 impl Validator {
     pub fn check(&self, buffer: &str) -> bool {
         match self {
             Validator::Exact { expected } => {
-                let a = buffer.trim_end_matches('\n');
-                let b = expected.trim_end_matches('\n');
-                a == b
+                normalise(buffer) == normalise(expected)
             }
             Validator::Pattern { patterns } => {
                 let _ = patterns;

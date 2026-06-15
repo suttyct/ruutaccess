@@ -9,6 +9,10 @@ pub use modes::Mode;
 
 use crossterm::event::KeyEvent;
 use std::collections::HashMap;
+use std::collections::VecDeque;
+
+/// Contents + whether the yank is linewise.
+pub(crate) type RegEntry = (Vec<String>, bool);
 
 #[derive(Debug, PartialEq)]
 pub enum EngineEvent {
@@ -29,9 +33,9 @@ pub struct Editor {
     pub(crate) mode: Mode,
     pub(crate) yank_buf: Vec<String>,
     pub(crate) yank_linewise: bool,
-    pub(crate) named_regs: HashMap<char, (Vec<String>, bool)>,
-    pub(crate) undo_stack: Vec<Snapshot>,
-    pub(crate) redo_stack: Vec<Snapshot>,
+    pub(crate) named_regs: HashMap<char, RegEntry>,
+    pub(crate) undo_stack: VecDeque<Snapshot>,
+    pub(crate) redo_stack: VecDeque<Snapshot>,
     pub(crate) pending_op: Option<char>,
     pub(crate) count_buf: String,
     pub(crate) find_state: Option<(char, bool, bool)>,
@@ -59,8 +63,8 @@ impl Editor {
             yank_buf: Vec::new(),
             yank_linewise: false,
             named_regs: HashMap::new(),
-            undo_stack: Vec::new(),
-            redo_stack: Vec::new(),
+            undo_stack: VecDeque::new(),
+            redo_stack: VecDeque::new(),
             pending_op: None,
             count_buf: String::new(),
             find_state: None,
@@ -121,28 +125,27 @@ impl Editor {
     }
 
     pub(crate) fn clamp_col(&mut self) {
-        let row = self.cursor.0;
-        let len = self.line_char_len(row);
-        let max_col = match self.mode {
-            Mode::Normal | Mode::Visual | Mode::VisualLine => {
-                if len == 0 { 0 } else { len - 1 }
-            }
-            Mode::Insert | Mode::Command => len,
-        };
-        if self.cursor.1 > max_col {
-            self.cursor.1 = max_col;
+        if self.lines.is_empty() {
+            return;
         }
+        let row = self.cursor.0.min(self.lines.len().saturating_sub(1));
+        self.cursor.0 = row;
+        let len = self.line_char_len(row);
+        let max = match self.mode {
+            Mode::Insert => len,
+            _ => len.saturating_sub(1),
+        };
+        self.cursor.1 = self.cursor.1.min(max);
     }
 
     pub(crate) fn push_undo(&mut self) {
-        let snap = Snapshot {
+        self.undo_stack.push_back(Snapshot {
             lines: self.lines.clone(),
             cursor: self.cursor,
-        };
-        self.undo_stack.push(snap);
+        });
         self.redo_stack.clear();
         if self.undo_stack.len() > 200 {
-            self.undo_stack.remove(0);
+            self.undo_stack.pop_front();
         }
     }
 
@@ -187,9 +190,7 @@ impl Editor {
                     .nth(col - 1)
                     .map(|(i, _)| i)
                     .unwrap_or(line.len());
-                let ch = line.chars().nth(col - 1).unwrap();
                 line.remove(byte_idx);
-                let _ = ch;
             }
             self.cursor.1 -= 1;
         }
