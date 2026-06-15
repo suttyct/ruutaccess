@@ -7,7 +7,7 @@ pub mod widget;
 
 pub use modes::Mode;
 
-use crossterm::event::KeyEvent;
+use crossterm::event::{KeyCode, KeyEvent};
 use std::collections::HashMap;
 use std::collections::VecDeque;
 
@@ -77,9 +77,98 @@ impl Editor {
         }
     }
 
-    pub fn handle_key(&mut self, _key: KeyEvent) -> EngineEvent {
+    pub fn handle_key(&mut self, key: KeyEvent) -> EngineEvent {
+        match self.mode.clone() {
+            Mode::Normal => self.handle_normal(key),
+            Mode::Insert => self.handle_insert(key),
+            Mode::Visual | Mode::VisualLine => self.handle_visual(key),
+            Mode::Command => self.handle_command(key),
+        }
+    }
+
+    fn handle_normal(&mut self, key: KeyEvent) -> EngineEvent {
+        // Digit accumulation (not '0' unless count_buf already has digits)
+        if let KeyCode::Char(c) = key.code {
+            if c.is_ascii_digit() && (c != '0' || !self.count_buf.is_empty()) {
+                self.count_buf.push(c);
+                return EngineEvent::None;
+            }
+        }
+
+        // Pending find op stub
+        if self.pending_find_op.is_some() {
+            if let KeyCode::Char(_) = key.code {
+                self.pending_find_op = None;
+                return EngineEvent::None;
+            }
+        }
+
+        // Pending text obj stub
+        if self.pending_text_obj.is_some() {
+            if let KeyCode::Char(_) = key.code {
+                self.pending_text_obj = None;
+                return EngineEvent::None;
+            }
+        }
+
+        // Pending op + motion stub
+        if self.pending_op.take().is_some() {
+            return EngineEvent::None;
+        }
+
+        // Esc clears everything
+        if key.code == KeyCode::Esc {
+            self.count_buf.clear();
+            self.pending_op = None;
+            self.pending_find_op = None;
+            return EngineEvent::None;
+        }
+
+        let count = self.get_count();
+        match key.code {
+            KeyCode::Char('h') | KeyCode::Left  => { for _ in 0..count { self.motion_h(); } }
+            KeyCode::Char('l') | KeyCode::Right => { for _ in 0..count { self.motion_l(); } }
+            KeyCode::Char('j') | KeyCode::Down  => { for _ in 0..count { self.motion_j(); } }
+            KeyCode::Char('k') | KeyCode::Up    => { for _ in 0..count { self.motion_k(); } }
+            KeyCode::Char('0') => self.motion_0(),
+            KeyCode::Char('$') => self.motion_dollar(),
+            KeyCode::Char('g') => self.motion_gg(), // treat single g as gg for now
+            KeyCode::Char('G') => {
+                if count > 1 {
+                    let target = (count - 1).min(self.lines.len().saturating_sub(1));
+                    self.cursor.0 = target;
+                    self.clamp_col();
+                } else {
+                    self.motion_G();
+                }
+            }
+            // Mode switches
+            KeyCode::Char('i') => { self.mode = Mode::Insert; }
+            KeyCode::Char('a') => {
+                let max = self.line_char_len(self.cursor.0);
+                self.cursor.1 = (self.cursor.1 + 1).min(max);
+                self.mode = Mode::Insert;
+            }
+            KeyCode::Char('I') => { self.motion_0(); self.mode = Mode::Insert; }
+            KeyCode::Char('A') => { self.motion_dollar_insert(); self.mode = Mode::Insert; }
+            KeyCode::Char('o') => {
+                self.push_undo();
+                self.open_line_below();
+                self.mode = Mode::Insert;
+            }
+            KeyCode::Char('O') => {
+                self.push_undo();
+                self.open_line_above();
+                self.mode = Mode::Insert;
+            }
+            _ => {}
+        }
         EngineEvent::None
     }
+
+    fn handle_insert(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
+    fn handle_visual(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
+    fn handle_command(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
 
     // --- Public read-only API ---
 
@@ -214,6 +303,10 @@ mod tests {
     use super::*;
     use crossterm::event::{KeyCode, KeyModifiers};
 
+    fn press(ed: &mut Editor, code: KeyCode) -> EngineEvent {
+        ed.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
     #[test]
     fn new_with_content() {
         let ed = Editor::new("hello\nworld");
@@ -291,5 +384,107 @@ mod tests {
         ed.cursor = (0, 1);
         let range = ed.visual_range();
         assert_eq!(range, Some(((0, 1), (0, 3))));
+    }
+
+    #[test]
+    fn h_moves_left() {
+        let mut ed = Editor::new("hello");
+        ed.cursor = (0, 2);
+        press(&mut ed, KeyCode::Char('h'));
+        assert_eq!(ed.cursor(), (0, 1));
+    }
+
+    #[test]
+    fn h_does_not_go_before_col_zero() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('h'));
+        assert_eq!(ed.cursor(), (0, 0));
+    }
+
+    #[test]
+    fn l_moves_right() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('l'));
+        assert_eq!(ed.cursor(), (0, 1));
+    }
+
+    #[test]
+    fn l_does_not_go_past_last_char() {
+        let mut ed = Editor::new("hi");
+        ed.cursor = (0, 1);
+        press(&mut ed, KeyCode::Char('l'));
+        assert_eq!(ed.cursor(), (0, 1));
+    }
+
+    #[test]
+    fn j_moves_down_and_clamps_col() {
+        let mut ed = Editor::new("hello\nhi");
+        ed.cursor = (0, 4);
+        press(&mut ed, KeyCode::Char('j'));
+        assert_eq!(ed.cursor(), (1, 1)); // "hi" only has col 0-1
+    }
+
+    #[test]
+    fn k_moves_up() {
+        let mut ed = Editor::new("a\nb");
+        ed.cursor = (1, 0);
+        press(&mut ed, KeyCode::Char('k'));
+        assert_eq!(ed.cursor(), (0, 0));
+    }
+
+    #[test]
+    fn zero_goes_to_col_zero() {
+        let mut ed = Editor::new("hello");
+        ed.cursor = (0, 3);
+        press(&mut ed, KeyCode::Char('0'));
+        assert_eq!(ed.cursor(), (0, 0));
+    }
+
+    #[test]
+    fn dollar_goes_to_last_char() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('$'));
+        assert_eq!(ed.cursor(), (0, 4));
+    }
+
+    #[test]
+    fn G_goes_to_last_line() {
+        let mut ed = Editor::new("a\nb\nc");
+        press(&mut ed, KeyCode::Char('G'));
+        assert_eq!(ed.cursor.0, 2);
+    }
+
+    #[test]
+    fn g_goes_to_first_line() {
+        let mut ed = Editor::new("a\nb\nc");
+        ed.cursor = (2, 0);
+        press(&mut ed, KeyCode::Char('g'));
+        assert_eq!(ed.cursor.0, 0);
+    }
+
+    #[test]
+    fn count_prefix_repeats_motion() {
+        let mut ed = Editor::new("hello world");
+        // type '3' then 'l' — should move 3 right
+        press(&mut ed, KeyCode::Char('3'));
+        press(&mut ed, KeyCode::Char('l'));
+        assert_eq!(ed.cursor(), (0, 3));
+    }
+
+    #[test]
+    fn i_enters_insert_mode() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('i'));
+        assert_eq!(ed.mode(), &Mode::Insert);
+        assert_eq!(ed.cursor(), (0, 0));
+    }
+
+    #[test]
+    fn a_enters_insert_after_cursor() {
+        let mut ed = Editor::new("hello");
+        ed.cursor = (0, 2);
+        press(&mut ed, KeyCode::Char('a'));
+        assert_eq!(ed.mode(), &Mode::Insert);
+        assert_eq!(ed.cursor(), (0, 3));
     }
 }
