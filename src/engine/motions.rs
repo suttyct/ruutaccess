@@ -143,6 +143,49 @@ impl Editor {
         }
     }
 
+    // ── Find motions ──────────────────────────────────────────────────────
+
+    /// f{char} — move to next/prev occurrence of char on current line
+    /// forward=true for f/t, false for F/T
+    /// till=true means stop one before the char (t/T variants)
+    pub(crate) fn motion_find(&mut self, ch: char, forward: bool, till: bool) {
+        let (row, col) = self.cursor;
+        let chars: Vec<char> = self.lines[row].chars().collect();
+        if forward {
+            let start = col + 1;
+            if start >= chars.len() { return; }
+            if let Some(offset) = chars[start..].iter().position(|&c| c == ch) {
+                let mut target = start + offset;
+                if till && target > 0 { target -= 1; }
+                self.cursor.1 = target;
+            }
+        } else {
+            if col == 0 { return; }
+            let end = col;
+            if let Some(offset) = chars[..end].iter().rposition(|&c| c == ch) {
+                let mut target = offset;
+                if till && target + 1 < chars.len() { target += 1; }
+                self.cursor.1 = target;
+            }
+        }
+        // Save state for ; and ,
+        self.find_state = Some((ch, forward, till));
+    }
+
+    /// ; — repeat last find in same direction
+    pub(crate) fn motion_semicolon(&mut self) {
+        if let Some((ch, forward, till)) = self.find_state {
+            self.motion_find(ch, forward, till);
+        }
+    }
+
+    /// , — repeat last find in opposite direction
+    pub(crate) fn motion_comma(&mut self) {
+        if let Some((ch, forward, till)) = self.find_state {
+            self.motion_find(ch, !forward, till);
+        }
+    }
+
     /// e — move to end of current/next word
     pub(crate) fn motion_e(&mut self) {
         let (mut row, mut col) = self.cursor;

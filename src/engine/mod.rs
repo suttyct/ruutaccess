@@ -87,18 +87,21 @@ impl Editor {
     }
 
     fn handle_normal(&mut self, key: KeyEvent) -> EngineEvent {
+        // If we're waiting for a find character, consume this key as the target char
+        if let Some((forward, till)) = self.pending_find_op.take() {
+            if let KeyCode::Char(ch) = key.code {
+                let count = self.get_count();
+                for _ in 0..count {
+                    self.motion_find(ch, forward, till);
+                }
+            }
+            return EngineEvent::None;
+        }
+
         // Digit accumulation (not '0' unless count_buf already has digits)
         if let KeyCode::Char(c) = key.code {
             if c.is_ascii_digit() && (c != '0' || !self.count_buf.is_empty()) {
                 self.count_buf.push(c);
-                return EngineEvent::None;
-            }
-        }
-
-        // Pending find op stub
-        if self.pending_find_op.is_some() {
-            if let KeyCode::Char(_) = key.code {
-                self.pending_find_op = None;
                 return EngineEvent::None;
             }
         }
@@ -118,9 +121,10 @@ impl Editor {
 
         // Esc clears everything
         if key.code == KeyCode::Esc {
-            self.count_buf.clear();
             self.pending_op = None;
             self.pending_find_op = None;
+            self.pending_text_obj = None;
+            self.count_buf.clear();
             return EngineEvent::None;
         }
 
@@ -164,6 +168,12 @@ impl Editor {
             KeyCode::Char('w') => { for _ in 0..count { self.motion_w(); } }
             KeyCode::Char('b') => { for _ in 0..count { self.motion_b(); } }
             KeyCode::Char('e') => { for _ in 0..count { self.motion_e(); } }
+            KeyCode::Char('f') => { self.pending_find_op = Some((true, false)); }
+            KeyCode::Char('F') => { self.pending_find_op = Some((false, false)); }
+            KeyCode::Char('t') => { self.pending_find_op = Some((true, true)); }
+            KeyCode::Char('T') => { self.pending_find_op = Some((false, true)); }
+            KeyCode::Char(';') => { for _ in 0..count { self.motion_semicolon(); } }
+            KeyCode::Char(',') => { for _ in 0..count { self.motion_comma(); } }
             _ => {}
         }
         EngineEvent::None
@@ -526,5 +536,54 @@ mod tests {
         press(&mut ed, KeyCode::Char('2'));
         press(&mut ed, KeyCode::Char('w'));
         assert_eq!(ed.cursor(), (0, 8));
+    }
+
+    #[test]
+    fn f_moves_to_char() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('f'));
+        press(&mut ed, KeyCode::Char('o'));
+        assert_eq!(ed.cursor(), (0, 4));
+    }
+
+    #[test]
+    fn t_moves_till_before_char() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('t'));
+        press(&mut ed, KeyCode::Char('o'));
+        assert_eq!(ed.cursor(), (0, 3));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn F_moves_backward_to_char() {
+        let mut ed = Editor::new("hello world");
+        ed.cursor = (0, 10);
+        press(&mut ed, KeyCode::Char('F'));
+        press(&mut ed, KeyCode::Char('o'));
+        assert_eq!(ed.cursor(), (0, 7));
+    }
+
+    #[test]
+    fn semicolon_repeats_find() {
+        let mut ed = Editor::new("abcabc");
+        press(&mut ed, KeyCode::Char('f'));
+        press(&mut ed, KeyCode::Char('b'));
+        assert_eq!(ed.cursor(), (0, 1));
+        press(&mut ed, KeyCode::Char(';'));
+        assert_eq!(ed.cursor(), (0, 4));
+    }
+
+    #[test]
+    fn comma_reverses_find() {
+        let mut ed = Editor::new("aXaXa");
+        ed.cursor = (0, 2);
+        // f forward from col 2 should find 'X' at col 3
+        press(&mut ed, KeyCode::Char('f'));
+        press(&mut ed, KeyCode::Char('X'));
+        assert_eq!(ed.cursor(), (0, 3));
+        // comma should reverse: find 'X' going backward from col 3 → finds col 1
+        press(&mut ed, KeyCode::Char(','));
+        assert_eq!(ed.cursor(), (0, 1));
     }
 }
