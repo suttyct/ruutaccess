@@ -45,7 +45,17 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<()> 
         let timeout = tick_rate.saturating_sub(last_tick.elapsed());
         if event::poll(timeout)? {
             if let CrosstermEvent::Key(key) = event::read()? {
-                app.update(Event::Key(key));
+                if app.screen == app::Screen::Infiltration {
+                    if let Some(ref mut editor) = app.infiltration_editor {
+                        let ev = editor.handle_key(key);
+                        // EngineEvent::WriteQuit / Quit handled in Plan 3
+                        let _ = ev;
+                    } else {
+                        app.update(Event::Key(key));
+                    }
+                } else {
+                    app.update(Event::Key(key));
+                }
             }
         }
 

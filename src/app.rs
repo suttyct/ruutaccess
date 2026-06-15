@@ -6,6 +6,7 @@ pub enum Screen {
     MissionBoard,
     SkillTree,
     Achievements,
+    Infiltration,
 }
 
 #[derive(Debug)]
@@ -19,6 +20,7 @@ pub struct App {
     pub screen: Screen,
     pub should_quit: bool,
     pub menu_selection: usize,
+    pub infiltration_editor: Option<crate::engine::Editor>,
 }
 
 impl App {
@@ -27,6 +29,7 @@ impl App {
             screen: Screen::MainMenu,
             should_quit: false,
             menu_selection: 0,
+            infiltration_editor: None,
         }
     }
 
@@ -42,7 +45,8 @@ impl App {
             Screen::MainMenu => self.handle_main_menu_key(key),
             Screen::MissionBoard
             | Screen::SkillTree
-            | Screen::Achievements => self.handle_stub_screen_key(key),
+            | Screen::Achievements
+            | Screen::Infiltration => self.handle_stub_screen_key(key),
         }
     }
 

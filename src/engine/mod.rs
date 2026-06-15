@@ -22,11 +22,13 @@ pub enum EngineEvent {
 }
 
 #[derive(Clone)]
+#[derive(Debug)]
 pub(crate) struct Snapshot {
     pub(crate) lines: Vec<String>,
     pub(crate) cursor: (usize, usize),
 }
 
+#[derive(Debug)]
 pub struct Editor {
     pub(crate) lines: Vec<String>,
     pub(crate) cursor: (usize, usize), // (row, col), char-indexed

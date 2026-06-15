@@ -13,6 +13,7 @@ pub fn render(frame: &mut Frame, app: &App) {
         Screen::MissionBoard => screens::mission_board::render(frame, app),
         Screen::SkillTree => screens::skill_tree::render(frame, app),
         Screen::Achievements => screens::achievements::render(frame, app),
+        Screen::Infiltration => screens::infiltration::render(frame, app),
     }
 }
 
