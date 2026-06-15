@@ -60,15 +60,24 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     );
 
     // Stats bar
+    let rank = app.player.rank();
+    let xp = app.player.xp;
+    let progress_text = match app.player.xp_to_next_rank() {
+        Some(needed) => format!("({} to next rank)", needed),
+        None => "(MAX RANK)".to_string(),
+    };
+    let missions_done = app.player.completed_missions.len();
     let stats_line = Line::from(vec![
         Span::styled("RANK ", Style::default().fg(theme::SECONDARY)),
-        Span::styled("SCRIPT KIDDIE", Style::default().fg(theme::TEXT)),
+        Span::styled(rank.display_name(), Style::default().fg(theme::TEXT)),
         Span::raw("   "),
         Span::styled("XP ", Style::default().fg(theme::SECONDARY)),
-        Span::styled("0", Style::default().fg(theme::PINK)),
+        Span::styled(format!("{}", xp), Style::default().fg(theme::PINK)),
+        Span::raw("  "),
+        Span::styled(progress_text, Style::default().fg(theme::DIM)),
         Span::raw("   "),
         Span::styled("MISSIONS ", Style::default().fg(theme::SECONDARY)),
-        Span::styled("0 / 30", Style::default().fg(theme::TEXT)),
+        Span::styled(format!("{} / 30", missions_done), Style::default().fg(theme::TEXT)),
     ]);
     frame.render_widget(
         Paragraph::new(stats_line).alignment(Alignment::Center),
