@@ -1,6 +1,7 @@
 mod app;
 mod engine;
 mod missions;
+mod progression;
 mod ui;
 
 use std::{io, time::{Duration, Instant}};
