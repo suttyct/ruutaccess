@@ -351,6 +351,10 @@ impl Editor {
                 self.visual_anchor = Some(self.cursor);
                 self.visual_line = true;
             }
+            KeyCode::Char(':') => {
+                self.mode = Mode::Command;
+                self.cmd_buf.clear();
+            }
             _ => {}
         }
         EngineEvent::None
@@ -451,7 +455,94 @@ impl Editor {
         }
         EngineEvent::None
     }
-    fn handle_command(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
+    fn handle_command(&mut self, key: KeyEvent) -> EngineEvent {
+        match key.code {
+            KeyCode::Esc => {
+                self.mode = Mode::Normal;
+                self.cmd_buf.clear();
+            }
+            KeyCode::Backspace => {
+                self.cmd_buf.pop();
+                if self.cmd_buf.is_empty() {
+                    self.mode = Mode::Normal;
+                }
+            }
+            KeyCode::Enter => {
+                let cmd = self.cmd_buf.trim().to_string();
+                self.cmd_buf.clear();
+                self.mode = Mode::Normal;
+                return self.execute_command(&cmd);
+            }
+            KeyCode::Char(c) => {
+                self.cmd_buf.push(c);
+            }
+            _ => {}
+        }
+        EngineEvent::None
+    }
+
+    fn execute_command(&mut self, cmd: &str) -> EngineEvent {
+        match cmd {
+            "wq" | "wq!" | "x" => EngineEvent::WriteQuit,
+            "q!" | "q" => EngineEvent::Quit,
+            "w" => {
+                self.status = "written".to_string();
+                EngineEvent::None
+            }
+            _ if cmd.starts_with("s/") || cmd.starts_with("%s/") => {
+                self.execute_substitute(cmd);
+                EngineEvent::None
+            }
+            _ => {
+                self.status = format!("E492: Not an editor command: {}", cmd);
+                EngineEvent::None
+            }
+        }
+    }
+
+    fn execute_substitute(&mut self, cmd: &str) {
+        let global_range = cmd.starts_with('%');
+        let cmd = if global_range { &cmd[1..] } else { cmd };
+        // cmd now starts with "s/"
+        if cmd.len() < 2 { return; }
+        let parts: Vec<&str> = cmd[2..].splitn(3, '/').collect();
+        if parts.len() < 2 { return; }
+        let find = parts[0];
+        let replace = parts[1];
+        let flags = if parts.len() > 2 { parts[2] } else { "" };
+        let replace_all = flags.contains('g');
+
+        if find.is_empty() { return; }
+
+        let rows = if global_range {
+            0..self.lines.len()
+        } else {
+            self.cursor.0..self.cursor.0 + 1
+        };
+
+        let mut changed = 0usize;
+        for row in rows {
+            if replace_all {
+                let count = self.lines[row].matches(find).count();
+                if count > 0 {
+                    changed += count;
+                    self.lines[row] = self.lines[row].replace(find, replace);
+                }
+            } else if let Some(pos) = self.lines[row].find(find) {
+                let before = self.lines[row][..pos].to_string();
+                let after = self.lines[row][pos + find.len()..].to_string();
+                self.lines[row] = before + replace + &after;
+                changed += 1;
+            }
+        }
+        if changed > 0 {
+            self.status = format!(
+                "{} substitution{}",
+                changed,
+                if changed == 1 { "" } else { "s" }
+            );
+        }
+    }
 
     // --- Public read-only API ---
 
@@ -588,6 +679,14 @@ mod tests {
 
     fn press(ed: &mut Editor, code: KeyCode) -> EngineEvent {
         ed.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    fn cmd(ed: &mut Editor, text: &str) -> EngineEvent {
+        press(ed, KeyCode::Char(':'));
+        for c in text.chars() {
+            press(ed, KeyCode::Char(c));
+        }
+        press(ed, KeyCode::Enter)
     }
 
     #[test]
@@ -1114,5 +1213,49 @@ mod tests {
         press(&mut ed, KeyCode::Esc);
         assert_eq!(ed.mode(), &Mode::Normal);
         assert_eq!(ed.visual_anchor, None);
+    }
+
+    #[test]
+    fn wq_returns_write_quit_event() {
+        let mut ed = Editor::new("hello");
+        let event = cmd(&mut ed, "wq");
+        assert_eq!(event, EngineEvent::WriteQuit);
+    }
+
+    #[test]
+    fn q_bang_returns_quit_event() {
+        let mut ed = Editor::new("hello");
+        let event = cmd(&mut ed, "q!");
+        assert_eq!(event, EngineEvent::Quit);
+    }
+
+    #[test]
+    fn substitute_replaces_first_on_line() {
+        let mut ed = Editor::new("foo foo foo");
+        cmd(&mut ed, "s/foo/bar");
+        assert_eq!(ed.lines()[0], "bar foo foo");
+    }
+
+    #[test]
+    fn substitute_g_flag_replaces_all() {
+        let mut ed = Editor::new("foo foo foo");
+        cmd(&mut ed, "s/foo/bar/g");
+        assert_eq!(ed.lines()[0], "bar bar bar");
+    }
+
+    #[test]
+    fn percent_substitute_replaces_on_all_lines() {
+        let mut ed = Editor::new("foo\nfoo\nfoo");
+        cmd(&mut ed, "%s/foo/bar/g");
+        assert_eq!(ed.lines(), &["bar", "bar", "bar"]);
+    }
+
+    #[test]
+    fn esc_in_command_mode_returns_to_normal() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char(':'));
+        assert_eq!(ed.mode(), &Mode::Command);
+        press(&mut ed, KeyCode::Esc);
+        assert_eq!(ed.mode(), &Mode::Normal);
     }
 }
