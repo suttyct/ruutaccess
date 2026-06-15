@@ -179,7 +179,36 @@ impl Editor {
         EngineEvent::None
     }
 
-    fn handle_insert(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
+    fn handle_insert(&mut self, key: KeyEvent) -> EngineEvent {
+        match key.code {
+            KeyCode::Esc => {
+                self.mode = Mode::Normal;
+                // vim moves cursor back one after leaving insert (if possible)
+                if self.cursor.1 > 0 {
+                    self.cursor.1 -= 1;
+                }
+                self.clamp_col();
+            }
+            KeyCode::Enter => {
+                self.insert_newline();
+            }
+            KeyCode::Backspace => {
+                self.backspace();
+            }
+            KeyCode::Char(c) => {
+                self.insert_char(c);
+            }
+            KeyCode::Left  => self.motion_h(),
+            KeyCode::Right => {
+                let max = self.line_char_len(self.cursor.0);
+                if self.cursor.1 < max { self.cursor.1 += 1; }
+            }
+            KeyCode::Up    => self.motion_k(),
+            KeyCode::Down  => self.motion_j(),
+            _ => {}
+        }
+        EngineEvent::None
+    }
     fn handle_visual(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
     fn handle_command(&mut self, _key: KeyEvent) -> EngineEvent { EngineEvent::None }
 
@@ -585,5 +614,72 @@ mod tests {
         // comma should reverse: find 'X' going backward from col 3 → finds col 1
         press(&mut ed, KeyCode::Char(','));
         assert_eq!(ed.cursor(), (0, 1));
+    }
+
+    #[test]
+    fn typing_chars_inserts_into_buffer() {
+        let mut ed = Editor::new("hllo");
+        ed.cursor = (0, 0);
+        press(&mut ed, KeyCode::Char('a')); // enter insert at col 1
+        press(&mut ed, KeyCode::Char('e'));
+        assert_eq!(ed.lines()[0], "hello");
+    }
+
+    #[test]
+    fn esc_returns_to_normal_mode() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('i'));
+        assert_eq!(ed.mode(), &Mode::Insert);
+        press(&mut ed, KeyCode::Esc);
+        assert_eq!(ed.mode(), &Mode::Normal);
+    }
+
+    #[test]
+    fn esc_from_insert_moves_cursor_back_one() {
+        let mut ed = Editor::new("hello");
+        ed.cursor = (0, 3);
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Esc);
+        assert_eq!(ed.cursor(), (0, 2));
+    }
+
+    #[test]
+    fn enter_in_insert_mode_splits_line() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('i'));
+        ed.cursor = (0, 2);
+        press(&mut ed, KeyCode::Enter);
+        assert_eq!(ed.lines(), &["he", "llo"]);
+    }
+
+    #[test]
+    fn backspace_in_insert_deletes_previous_char() {
+        let mut ed = Editor::new("hello");
+        ed.mode = Mode::Insert;
+        ed.cursor = (0, 5);
+        press(&mut ed, KeyCode::Backspace);
+        assert_eq!(ed.lines()[0], "hell");
+    }
+
+    #[test]
+    fn o_opens_line_below_and_enters_insert() {
+        let mut ed = Editor::new("foo\nbar");
+        press(&mut ed, KeyCode::Char('o'));
+        assert_eq!(ed.lines().len(), 3);
+        assert_eq!(ed.lines()[1], "");
+        assert_eq!(ed.mode(), &Mode::Insert);
+        assert_eq!(ed.cursor(), (1, 0));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn O_opens_line_above_and_enters_insert() {
+        let mut ed = Editor::new("foo\nbar");
+        ed.cursor = (1, 0);
+        press(&mut ed, KeyCode::Char('O'));
+        assert_eq!(ed.lines().len(), 3);
+        assert_eq!(ed.lines()[1], "");
+        assert_eq!(ed.mode(), &Mode::Insert);
+        assert_eq!(ed.cursor(), (1, 0));
     }
 }
