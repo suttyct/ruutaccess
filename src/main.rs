@@ -50,8 +50,9 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> Result<()> 
             }
         }
 
-        if last_tick.elapsed() >= tick_rate {
-            let delta = last_tick.elapsed().as_secs_f64();
+        let elapsed = last_tick.elapsed();
+        if elapsed >= tick_rate {
+            let delta = elapsed.as_secs_f64();
             last_tick = Instant::now();
             app.tick(delta);
         }

@@ -21,7 +21,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
 }
 
 /// Returns a centered sub-Rect of `r`, sized by percentage of the parent.
-pub fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
+pub(crate) fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
     let vertical = Layout::vertical([
         Constraint::Percentage((100 - percent_y) / 2),
         Constraint::Percentage(percent_y),

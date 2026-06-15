@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent};
 use crate::missions::loader::Mission;
 use crate::missions::runner::{Phase, Runner, RunnerResult};
 
@@ -17,7 +17,6 @@ pub enum Screen {
 #[derive(Debug)]
 pub enum Event {
     Key(KeyEvent),
-    Tick,
 }
 
 #[derive(Debug)]
@@ -27,7 +26,6 @@ pub struct App {
     pub menu_selection: usize,
     pub runner: Option<Runner>,
     pub mission_list: Vec<Mission>,
-    pub infiltration_editor: Option<crate::engine::Editor>,
 }
 
 impl App {
@@ -39,14 +37,12 @@ impl App {
             menu_selection: 0,
             runner: None,
             mission_list,
-            infiltration_editor: None,
         }
     }
 
     pub fn update(&mut self, event: Event) {
         match event {
             Event::Key(key) => self.handle_key(key),
-            Event::Tick => {}
         }
     }
 
@@ -131,7 +127,14 @@ impl App {
             let result = runner.handle_key(key);
             match result {
                 RunnerResult::Stay => {}
-                RunnerResult::ToBoard | RunnerResult::NextMission => {
+                RunnerResult::ToBoard => {
+                    self.runner = None;
+                    self.screen = Screen::MissionBoard;
+                    self.menu_selection = 0;
+                    return;
+                }
+                RunnerResult::NextMission => {
+                    // TODO: advance to next mission in sequence (Plan 4 Progression)
                     self.runner = None;
                     self.screen = Screen::MissionBoard;
                     self.menu_selection = 0;
@@ -158,6 +161,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crossterm::event::KeyModifiers;
 
     fn key(code: KeyCode) -> Event {
         Event::Key(KeyEvent::new(code, KeyModifiers::NONE))
