@@ -161,6 +161,9 @@ impl Editor {
                 self.open_line_above();
                 self.mode = Mode::Insert;
             }
+            KeyCode::Char('w') => { for _ in 0..count { self.motion_w(); } }
+            KeyCode::Char('b') => { for _ in 0..count { self.motion_b(); } }
+            KeyCode::Char('e') => { for _ in 0..count { self.motion_e(); } }
             _ => {}
         }
         EngineEvent::None
@@ -486,5 +489,42 @@ mod tests {
         press(&mut ed, KeyCode::Char('a'));
         assert_eq!(ed.mode(), &Mode::Insert);
         assert_eq!(ed.cursor(), (0, 3));
+    }
+
+    #[test]
+    fn w_moves_to_next_word() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.cursor(), (0, 6));
+    }
+
+    #[test]
+    fn w_skips_whitespace() {
+        let mut ed = Editor::new("foo   bar");
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.cursor(), (0, 6));
+    }
+
+    #[test]
+    fn b_moves_to_start_of_word() {
+        let mut ed = Editor::new("hello world");
+        ed.cursor = (0, 9);
+        press(&mut ed, KeyCode::Char('b'));
+        assert_eq!(ed.cursor(), (0, 6));
+    }
+
+    #[test]
+    fn e_moves_to_end_of_word() {
+        let mut ed = Editor::new("hello world");
+        press(&mut ed, KeyCode::Char('e'));
+        assert_eq!(ed.cursor(), (0, 4));
+    }
+
+    #[test]
+    fn two_w_skips_two_words() {
+        let mut ed = Editor::new("one two three");
+        press(&mut ed, KeyCode::Char('2'));
+        press(&mut ed, KeyCode::Char('w'));
+        assert_eq!(ed.cursor(), (0, 8));
     }
 }
