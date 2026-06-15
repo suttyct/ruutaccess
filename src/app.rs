@@ -1,6 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use crate::missions::loader::Mission;
 use crate::missions::runner::{Phase, Runner, RunnerResult};
+use crate::progression::PlayerState;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Screen {
@@ -26,6 +27,7 @@ pub struct App {
     pub menu_selection: usize,
     pub runner: Option<Runner>,
     pub mission_list: Vec<Mission>,
+    pub player: PlayerState,
 }
 
 impl App {
@@ -37,6 +39,7 @@ impl App {
             menu_selection: 0,
             runner: None,
             mission_list,
+            player: PlayerState::load(),
         }
     }
 
@@ -122,12 +125,33 @@ impl App {
         }
     }
 
+    fn award_xp_if_succeeded(&mut self) {
+        if let Some(runner) = &self.runner {
+            if runner.succeeded {
+                let xp = runner.xp_earned;
+                let mission_id = runner.mission.mission.id.clone();
+                let hints_used = runner.hints_used;
+                let hints_revealed = runner.hints_revealed;
+                self.player.add_xp(xp);
+                self.player.mark_mission_complete(&mission_id);
+                if hints_used == 0 {
+                    self.player.earn_achievement("ghost");
+                }
+                if hints_revealed == 0 {
+                    self.player.earn_achievement("blind_run");
+                }
+                let _ = self.player.save();
+            }
+        }
+    }
+
     fn handle_mission_key(&mut self, key: KeyEvent) {
         if let Some(runner) = &mut self.runner {
             let result = runner.handle_key(key);
             match result {
                 RunnerResult::Stay => {}
                 RunnerResult::ToBoard => {
+                    self.award_xp_if_succeeded();
                     self.runner = None;
                     self.screen = Screen::MissionBoard;
                     self.menu_selection = 0;
@@ -135,6 +159,7 @@ impl App {
                 }
                 RunnerResult::NextMission => {
                     // TODO: advance to next mission in sequence (Plan 4 Progression)
+                    self.award_xp_if_succeeded();
                     self.runner = None;
                     self.screen = Screen::MissionBoard;
                     self.menu_selection = 0;
