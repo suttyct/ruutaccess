@@ -8,6 +8,10 @@ pub struct PlayerState {
     pub completed_missions: Vec<String>,
     pub unlocked_skills: Vec<String>,
     pub earned_achievements: Vec<String>,
+    #[serde(default)]
+    pub speed_runs: u32,
+    #[serde(default)]
+    pub elite_streak: u32,
 }
 
 impl PlayerState {
@@ -18,6 +22,8 @@ impl PlayerState {
             completed_missions: Vec::new(),
             unlocked_skills: Vec::new(),
             earned_achievements: Vec::new(),
+            speed_runs: 0,
+            elite_streak: 0,
         }
     }
 
@@ -48,6 +54,24 @@ impl PlayerState {
     pub fn earn_achievement(&mut self, id: &str) {
         if !self.earned_achievements.iter().any(|a| a == id) {
             self.earned_achievements.push(id.to_string());
+        }
+    }
+
+    pub fn record_speed_run(&mut self) {
+        self.speed_runs += 1;
+        if self.speed_runs >= 5 {
+            self.earn_achievement("speed_daemon");
+        }
+    }
+
+    pub fn update_elite_streak(&mut self, ghost_and_speed: bool) {
+        if ghost_and_speed {
+            self.elite_streak += 1;
+            if self.elite_streak >= 5 {
+                self.earn_achievement("elite_streak");
+            }
+        } else {
+            self.elite_streak = 0;
         }
     }
 
@@ -127,5 +151,53 @@ mod tests {
         assert_eq!(p2.xp, 1234);
         assert_eq!(p2.completed_missions, vec!["m001_init"]);
         assert_eq!(p2.unlocked_skills, vec!["hjkl"]);
+    }
+
+    #[test]
+    fn speed_daemon_awarded_on_fifth_speed_run() {
+        let mut p = PlayerState::new();
+        for _ in 0..4 {
+            p.record_speed_run();
+        }
+        assert!(!p.earned_achievements.contains(&"speed_daemon".to_string()));
+        p.record_speed_run();
+        assert!(p.earned_achievements.contains(&"speed_daemon".to_string()));
+    }
+
+    #[test]
+    fn elite_streak_resets_on_non_elite_run() {
+        let mut p = PlayerState::new();
+        p.update_elite_streak(true);
+        p.update_elite_streak(true);
+        p.update_elite_streak(false);
+        assert_eq!(p.elite_streak, 0);
+        assert!(!p.earned_achievements.contains(&"elite_streak".to_string()));
+    }
+
+    #[test]
+    fn elite_streak_awarded_on_fifth_consecutive() {
+        let mut p = PlayerState::new();
+        for _ in 0..5 {
+            p.update_elite_streak(true);
+        }
+        assert!(p.earned_achievements.contains(&"elite_streak".to_string()));
+    }
+
+    #[test]
+    fn new_player_speed_runs_and_elite_streak_are_zero() {
+        let p = PlayerState::new();
+        assert_eq!(p.speed_runs, 0);
+        assert_eq!(p.elite_streak, 0);
+    }
+
+    #[test]
+    fn roundtrip_toml_includes_speed_runs_and_elite_streak() {
+        let mut p = PlayerState::new();
+        p.speed_runs = 3;
+        p.elite_streak = 2;
+        let s = toml::to_string(&p).unwrap();
+        let p2: PlayerState = toml::from_str(&s).unwrap();
+        assert_eq!(p2.speed_runs, 3);
+        assert_eq!(p2.elite_streak, 2);
     }
 }

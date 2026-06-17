@@ -131,9 +131,14 @@ impl App {
 
         let xp = runner.xp_earned;
         let mission_id = runner.mission.mission.id.clone();
+        let pack = runner.mission.mission.pack.clone();
         let hints_used = runner.hints_used;
         let hints_revealed = runner.hints_revealed;
+        let elapsed_secs = runner.elapsed_secs;
+        let time_par = runner.mission.mission.time_par as f64;
         let skills: Vec<String> = runner.editor.skills_used.drain(..).collect();
+        let used_undo = skills.contains(&"undo".to_string());
+        let under_par = elapsed_secs < time_par;
 
         self.player.add_xp(xp);
         self.player.mark_mission_complete(&mission_id);
@@ -146,6 +151,22 @@ impl App {
         if hints_revealed == 0 {
             self.player.earn_achievement("blind_run");
         }
+        if !used_undo {
+            self.player.earn_achievement("no_retreat");
+        }
+        if under_par {
+            self.player.record_speed_run();
+        }
+        self.player.update_elite_streak(hints_used == 0 && under_par);
+
+        let pack_complete = self.mission_list
+            .iter()
+            .filter(|m| m.mission.pack == pack)
+            .all(|m| self.player.completed_missions.iter().any(|c| c == &m.mission.id));
+        if pack_complete {
+            self.player.earn_achievement("deep_cover");
+        }
+
         let _ = self.player.save();
     }
 
@@ -390,5 +411,54 @@ mod tests {
         app.update(key(KeyCode::Enter)); // debrief Enter on last mission
         assert_eq!(app.screen, Screen::MissionBoard);
         assert!(app.runner.is_none());
+    }
+
+    #[test]
+    fn no_retreat_awarded_when_no_undo_used() {
+        let mut app = App::new();
+        app.player = PlayerState::new();
+        app.update(key(KeyCode::Char('1')));
+        app.update(key(KeyCode::Enter));
+        if let Some(runner) = &mut app.runner {
+            runner.editor.track_skill("hjkl");
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+        }
+        app.award_xp_if_succeeded();
+        assert!(app.player.earned_achievements.contains(&"no_retreat".to_string()));
+    }
+
+    #[test]
+    fn no_retreat_not_awarded_when_undo_used() {
+        let mut app = App::new();
+        app.player = PlayerState::new();
+        app.update(key(KeyCode::Char('1')));
+        app.update(key(KeyCode::Enter));
+        if let Some(runner) = &mut app.runner {
+            runner.editor.track_skill("undo");
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+        }
+        app.award_xp_if_succeeded();
+        assert!(!app.player.earned_achievements.contains(&"no_retreat".to_string()));
+    }
+
+    #[test]
+    fn speed_daemon_awarded_after_five_under_par_missions() {
+        let mut app = App::new();
+        app.player = PlayerState::new();
+        for _ in 0..5 {
+            app.screen = Screen::MissionBoard;
+            app.menu_selection = 0;
+            app.update(key(KeyCode::Enter));
+            if let Some(runner) = &mut app.runner {
+                runner.succeeded = true;
+                runner.xp_earned = 100;
+                runner.elapsed_secs = 1.0;
+            }
+            app.award_xp_if_succeeded();
+            app.runner = None;
+        }
+        assert!(app.player.earned_achievements.contains(&"speed_daemon".to_string()));
     }
 }
