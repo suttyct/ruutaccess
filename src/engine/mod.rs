@@ -54,6 +54,12 @@ pub struct Editor {
     pub(crate) last_dot: Vec<crossterm::event::KeyEvent>,
     pub(crate) dot_recording: bool,
     pub(crate) is_dot_replay: bool,
+    pub(crate) macro_regs: HashMap<char, Vec<crossterm::event::KeyEvent>>,
+    pub(crate) pending_macro_record: bool,
+    pub(crate) macro_recording: Option<char>,
+    pub(crate) macro_buf: Vec<crossterm::event::KeyEvent>,
+    pub(crate) pending_macro_play: bool,
+    pub(crate) last_macro_reg: Option<char>,
     pub skills_used: Vec<String>,
 }
 
@@ -91,6 +97,12 @@ impl Editor {
             last_dot: Vec::new(),
             dot_recording: false,
             is_dot_replay: false,
+            macro_regs: HashMap::new(),
+            pending_macro_record: false,
+            macro_recording: None,
+            macro_buf: Vec::new(),
+            pending_macro_play: false,
+            last_macro_reg: None,
             skills_used: Vec::new(),
         }
     }
@@ -132,6 +144,14 @@ impl Editor {
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) -> EngineEvent {
+        // Capture keys into macro_buf while recording ('q' to stop handled in handle_normal)
+        if self.macro_recording.is_some() {
+            let is_stop = self.mode == Mode::Normal && key.code == KeyCode::Char('q');
+            if !is_stop {
+                self.macro_buf.push(key);
+            }
+        }
+
         // '.' in Normal mode → replay last change
         if self.mode == Mode::Normal
             && key.code == KeyCode::Char('.')
@@ -207,6 +227,55 @@ impl Editor {
                     new_chars[col] = ch;
                     self.lines[row] = new_chars.into_iter().collect();
                     self.track_skill("r");
+                }
+            }
+            return EngineEvent::None;
+        }
+
+        // Stop macro recording on 'q' while recording
+        if self.macro_recording.is_some() && key.code == KeyCode::Char('q') {
+            let reg = self.macro_recording.take().unwrap();
+            let keys = std::mem::take(&mut self.macro_buf);
+            self.macro_regs.insert(reg, keys);
+            return EngineEvent::None;
+        }
+
+        // Start macro recording: 'q' → pending_macro_record → next char = register
+        if self.pending_macro_record {
+            self.pending_macro_record = false;
+            if let KeyCode::Char(c) = key.code {
+                if c.is_ascii_lowercase() {
+                    self.macro_recording = Some(c);
+                    self.macro_buf = Vec::new();
+                    self.track_skill("macros");
+                }
+            }
+            return EngineEvent::None;
+        }
+
+        // Macro playback: '@' → pending_macro_play → next char = register (or '@' = repeat last)
+        if self.pending_macro_play {
+            self.pending_macro_play = false;
+            let reg = match key.code {
+                KeyCode::Char('@') => self.last_macro_reg,
+                KeyCode::Char(c) if c.is_ascii_lowercase() => Some(c),
+                _ => None,
+            };
+            if let Some(r) = reg {
+                self.last_macro_reg = Some(r);
+                self.track_skill("macros");
+                if let Some(keys) = self.macro_regs.get(&r).cloned() {
+                    for k in keys {
+                        let ev = match self.mode.clone() {
+                            Mode::Normal => self.handle_normal(k),
+                            Mode::Insert => self.handle_insert(k),
+                            Mode::Visual | Mode::VisualLine => self.handle_visual(k),
+                            Mode::Command => self.handle_command(k),
+                        };
+                        if ev != EngineEvent::None {
+                            return ev;
+                        }
+                    }
                 }
             }
             return EngineEvent::None;
@@ -371,6 +440,8 @@ impl Editor {
             self.pending_replace = false;
             self.active_reg = None;
             self.pending_reg_key = false;
+            self.pending_macro_record = false;
+            self.pending_macro_play = false;
             self.count_buf.clear();
             return EngineEvent::None;
         }
@@ -547,6 +618,12 @@ impl Editor {
             }
             KeyCode::Char('"') => {
                 self.pending_reg_key = true;
+            }
+            KeyCode::Char('q') => {
+                self.pending_macro_record = true;
+            }
+            KeyCode::Char('@') => {
+                self.pending_macro_play = true;
             }
             _ => {}
         }
@@ -1605,5 +1682,51 @@ mod tests {
         let mut ed = Editor::new("hello");
         press(&mut ed, KeyCode::Char('.')); // no last change
         assert_eq!(ed.lines()[0], "hello"); // unchanged
+    }
+
+    #[test]
+    fn macro_record_and_play() {
+        let mut ed = Editor::new("hello\nworld");
+        // qq x q — record: delete one char; play on line 2
+        press(&mut ed, KeyCode::Char('q'));
+        press(&mut ed, KeyCode::Char('q'));
+        press(&mut ed, KeyCode::Char('x')); // delete 'h'
+        press(&mut ed, KeyCode::Char('q')); // stop recording
+        assert_eq!(ed.lines()[0], "ello");
+        // move to line 2
+        press(&mut ed, KeyCode::Char('j'));
+        // @q — play back
+        press(&mut ed, KeyCode::Char('@'));
+        press(&mut ed, KeyCode::Char('q'));
+        assert_eq!(ed.lines()[1], "orld");
+    }
+
+    #[test]
+    fn macro_at_at_replays_last_macro() {
+        let mut ed = Editor::new("aaa\nbbb");
+        // Record 'x' into register 'a'
+        press(&mut ed, KeyCode::Char('q'));
+        press(&mut ed, KeyCode::Char('a'));
+        press(&mut ed, KeyCode::Char('x'));
+        press(&mut ed, KeyCode::Char('q'));
+        // Play @a
+        press(&mut ed, KeyCode::Char('@'));
+        press(&mut ed, KeyCode::Char('a'));
+        assert_eq!(ed.lines()[0], "a");
+        // @@ replays the same macro (deletes another 'a')
+        press(&mut ed, KeyCode::Char('@'));
+        press(&mut ed, KeyCode::Char('@'));
+        assert_eq!(ed.lines()[0], "");
+    }
+
+    #[test]
+    fn macro_stored_in_register() {
+        let mut ed = Editor::new("test");
+        press(&mut ed, KeyCode::Char('q'));
+        press(&mut ed, KeyCode::Char('z'));
+        press(&mut ed, KeyCode::Char('x'));
+        press(&mut ed, KeyCode::Char('q'));
+        assert!(ed.macro_regs.contains_key(&'z'));
+        assert_eq!(ed.macro_regs[&'z'].len(), 1);
     }
 }
