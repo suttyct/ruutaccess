@@ -50,6 +50,10 @@ pub struct Editor {
     pub(crate) pending_replace: bool,
     pub(crate) pending_reg_key: bool,
     pub(crate) active_reg: Option<char>,
+    pub(crate) dot_buf: Vec<crossterm::event::KeyEvent>,
+    pub(crate) last_dot: Vec<crossterm::event::KeyEvent>,
+    pub(crate) dot_recording: bool,
+    pub(crate) is_dot_replay: bool,
     pub skills_used: Vec<String>,
 }
 
@@ -83,6 +87,10 @@ impl Editor {
             pending_replace: false,
             pending_reg_key: false,
             active_reg: None,
+            dot_buf: Vec::new(),
+            last_dot: Vec::new(),
+            dot_recording: false,
+            is_dot_replay: false,
             skills_used: Vec::new(),
         }
     }
@@ -93,13 +101,97 @@ impl Editor {
         }
     }
 
+    fn dot_change_complete(&self) -> bool {
+        self.mode == Mode::Normal
+            && self.pending_op.is_none()
+            && self.pending_find_op.is_none()
+            && self.pending_text_obj.is_none()
+            && !self.pending_replace
+    }
+
+    fn replay_dot(&mut self) -> EngineEvent {
+        if self.last_dot.is_empty() {
+            return EngineEvent::None;
+        }
+        let keys = self.last_dot.clone();
+        self.is_dot_replay = true;
+        let mut result = EngineEvent::None;
+        for key in keys {
+            result = match self.mode.clone() {
+                Mode::Normal => self.handle_normal(key),
+                Mode::Insert => self.handle_insert(key),
+                Mode::Visual | Mode::VisualLine => self.handle_visual(key),
+                Mode::Command => self.handle_command(key),
+            };
+            if result != EngineEvent::None {
+                break;
+            }
+        }
+        self.is_dot_replay = false;
+        result
+    }
+
     pub fn handle_key(&mut self, key: KeyEvent) -> EngineEvent {
-        match self.mode.clone() {
+        // '.' in Normal mode → replay last change
+        if self.mode == Mode::Normal
+            && key.code == KeyCode::Char('.')
+            && !self.is_dot_replay
+        {
+            return self.replay_dot();
+        }
+
+        // Accumulate into dot_buf while recording (pre-dispatch)
+        if self.dot_recording && !self.is_dot_replay {
+            self.dot_buf.push(key);
+        }
+
+        let was_normal = self.mode == Mode::Normal;
+
+        let result = match self.mode.clone() {
             Mode::Normal => self.handle_normal(key),
             Mode::Insert => self.handle_insert(key),
             Mode::Visual | Mode::VisualLine => self.handle_visual(key),
             Mode::Command => self.handle_command(key),
+        };
+
+        // Post-dispatch: update dot recording state
+        if !self.is_dot_replay {
+            if was_normal && !self.dot_recording {
+                // Start recording if this key initiates a change
+                let starts = matches!(
+                    key.code,
+                    KeyCode::Char('x')
+                        | KeyCode::Char('X')
+                        | KeyCode::Char('D')
+                        | KeyCode::Char('d')
+                        | KeyCode::Char('c')
+                        | KeyCode::Char('i')
+                        | KeyCode::Char('a')
+                        | KeyCode::Char('o')
+                        | KeyCode::Char('I')
+                        | KeyCode::Char('A')
+                        | KeyCode::Char('O')
+                        | KeyCode::Char('p')
+                        | KeyCode::Char('P')
+                        | KeyCode::Char('r')
+                );
+                if starts {
+                    self.dot_recording = true;
+                    self.dot_buf = vec![key];
+                    if self.dot_change_complete() {
+                        // Single-key change (x, p, etc.) — complete immediately
+                        self.last_dot = std::mem::take(&mut self.dot_buf);
+                        self.dot_recording = false;
+                    }
+                }
+            } else if self.dot_recording && self.dot_change_complete() {
+                // Multi-key change complete (e.g., dw, iHello Esc)
+                self.last_dot = std::mem::take(&mut self.dot_buf);
+                self.dot_recording = false;
+            }
         }
+
+        result
     }
 
     fn handle_normal(&mut self, key: KeyEvent) -> EngineEvent {
@@ -1470,5 +1562,48 @@ mod tests {
         assert!(!ed.lines().contains(&"foo".to_string()));
         // and stored in named reg 'b'
         assert!(ed.named_regs.contains_key(&'b'));
+    }
+
+    #[test]
+    fn dot_repeats_x_deletion() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('x')); // delete 'h'
+        assert_eq!(ed.lines()[0], "ello");
+        press(&mut ed, KeyCode::Char('.')); // repeat: delete 'e'
+        assert_eq!(ed.lines()[0], "llo");
+    }
+
+    #[test]
+    fn dot_repeats_dd() {
+        let mut ed = Editor::new("foo\nbar\nbaz");
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('d'));
+        assert_eq!(ed.lines(), &["bar", "baz"]);
+        press(&mut ed, KeyCode::Char('.'));
+        assert_eq!(ed.lines(), &["baz"]);
+    }
+
+    #[test]
+    fn dot_repeats_insert_sequence() {
+        let mut ed = Editor::new("__\n__");
+        // iHi Esc — insert "Hi" before cursor on line 1
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Char('H'));
+        press(&mut ed, KeyCode::Char('i'));
+        press(&mut ed, KeyCode::Esc);
+        assert_eq!(ed.lines()[0], "Hi__");
+        // move to line 2
+        press(&mut ed, KeyCode::Char('j'));
+        press(&mut ed, KeyCode::Char('0'));
+        // dot repeat
+        press(&mut ed, KeyCode::Char('.'));
+        assert_eq!(ed.lines()[1], "Hi__");
+    }
+
+    #[test]
+    fn dot_does_nothing_with_no_last_change() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('.')); // no last change
+        assert_eq!(ed.lines()[0], "hello"); // unchanged
     }
 }
