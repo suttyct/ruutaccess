@@ -79,7 +79,9 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     }
 
     frame.render_widget(
-        Paragraph::new(lines).style(Style::default().bg(theme::BACKGROUND)),
+        Paragraph::new(lines)
+            .scroll((app.skill_tree_scroll as u16, 0))
+            .style(Style::default().bg(theme::BACKGROUND)),
         chunks[3],
     );
 
@@ -92,6 +94,8 @@ pub fn render(frame: &mut Frame, app: &mut App) {
             Span::styled("· ", Style::default().fg(theme::DIM)),
             Span::styled("locked    ", Style::default().fg(theme::DIM)),
             Span::styled("[ ", Style::default().fg(theme::DIM)),
+            Span::styled("j/k", Style::default().fg(theme::SECONDARY).add_modifier(Modifier::BOLD)),
+            Span::styled(": scroll   ", Style::default().fg(theme::DIM)),
             Span::styled("q", Style::default().fg(theme::SECONDARY).add_modifier(Modifier::BOLD)),
             Span::styled(": back ]", Style::default().fg(theme::DIM)),
         ]))

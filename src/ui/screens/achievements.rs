@@ -79,15 +79,20 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     }
 
     frame.render_widget(
-        Paragraph::new(lines).style(Style::default().bg(theme::BACKGROUND)),
+        Paragraph::new(lines)
+            .scroll((app.achievements_scroll as u16, 0))
+            .style(Style::default().bg(theme::BACKGROUND)),
         chunks[3],
     );
 
     frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            "  [ q: back ]",
-            Style::default().fg(theme::DIM),
-        )))
+        Paragraph::new(Line::from(vec![
+            Span::styled("  [ ", Style::default().fg(theme::DIM)),
+            Span::styled("j/k", Style::default().fg(theme::SECONDARY).add_modifier(Modifier::BOLD)),
+            Span::styled(": scroll   ", Style::default().fg(theme::DIM)),
+            Span::styled("q", Style::default().fg(theme::SECONDARY).add_modifier(Modifier::BOLD)),
+            Span::styled(": back ]", Style::default().fg(theme::DIM)),
+        ]))
         .style(Style::default().bg(theme::BACKGROUND)),
         chunks[4],
     );

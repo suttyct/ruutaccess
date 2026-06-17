@@ -28,6 +28,8 @@ pub struct App {
     pub runner: Option<Runner>,
     pub mission_list: Vec<Mission>,
     pub player: PlayerState,
+    pub skill_tree_scroll: usize,
+    pub achievements_scroll: usize,
 }
 
 impl App {
@@ -40,6 +42,8 @@ impl App {
             runner: None,
             mission_list,
             player: PlayerState::load(),
+            skill_tree_scroll: 0,
+            achievements_scroll: 0,
         }
     }
 
@@ -77,8 +81,14 @@ impl App {
     fn handle_main_menu_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Char('1') => self.screen = Screen::MissionBoard,
-            KeyCode::Char('2') => self.screen = Screen::SkillTree,
-            KeyCode::Char('3') => self.screen = Screen::Achievements,
+            KeyCode::Char('2') => {
+                self.skill_tree_scroll = 0;
+                self.screen = Screen::SkillTree;
+            }
+            KeyCode::Char('3') => {
+                self.achievements_scroll = 0;
+                self.screen = Screen::Achievements;
+            }
             KeyCode::Char('q') | KeyCode::Char('Q') => self.should_quit = true,
             KeyCode::Up => {
                 self.menu_selection = self.menu_selection.saturating_sub(1);
@@ -88,8 +98,14 @@ impl App {
             }
             KeyCode::Enter => match self.menu_selection {
                 0 => self.screen = Screen::MissionBoard,
-                1 => self.screen = Screen::SkillTree,
-                2 => self.screen = Screen::Achievements,
+                1 => {
+                    self.skill_tree_scroll = 0;
+                    self.screen = Screen::SkillTree;
+                }
+                2 => {
+                    self.achievements_scroll = 0;
+                    self.screen = Screen::Achievements;
+                }
                 _ => self.should_quit = true,
             },
             _ => {}
@@ -119,9 +135,30 @@ impl App {
     }
 
     fn handle_stub_screen_key(&mut self, key: KeyEvent) {
-        if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) {
-            self.screen = Screen::MainMenu;
-            self.menu_selection = 0;
+        match key.code {
+            KeyCode::Char('q') | KeyCode::Esc => {
+                self.screen = Screen::MainMenu;
+                self.menu_selection = 0;
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                match self.screen {
+                    Screen::SkillTree => self.skill_tree_scroll += 1,
+                    Screen::Achievements => self.achievements_scroll += 1,
+                    _ => {}
+                }
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                match self.screen {
+                    Screen::SkillTree => {
+                        self.skill_tree_scroll = self.skill_tree_scroll.saturating_sub(1);
+                    }
+                    Screen::Achievements => {
+                        self.achievements_scroll = self.achievements_scroll.saturating_sub(1);
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
         }
     }
 
