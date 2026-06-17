@@ -48,6 +48,8 @@ pub struct Editor {
     pub(crate) pending_find_op: Option<(bool, bool)>,
     pub(crate) pending_text_obj: Option<char>,
     pub(crate) pending_replace: bool,
+    pub(crate) pending_reg_key: bool,
+    pub(crate) active_reg: Option<char>,
     pub skills_used: Vec<String>,
 }
 
@@ -79,6 +81,8 @@ impl Editor {
             pending_find_op: None,
             pending_text_obj: None,
             pending_replace: false,
+            pending_reg_key: false,
+            active_reg: None,
             skills_used: Vec::new(),
         }
     }
@@ -111,6 +115,18 @@ impl Editor {
                     new_chars[col] = ch;
                     self.lines[row] = new_chars.into_iter().collect();
                     self.track_skill("r");
+                }
+            }
+            return EngineEvent::None;
+        }
+
+        // Consume register name after '"'
+        if self.pending_reg_key {
+            self.pending_reg_key = false;
+            if let KeyCode::Char(c) = key.code {
+                if c.is_ascii_lowercase() {
+                    self.active_reg = Some(c);
+                    self.track_skill("named_regs");
                 }
             }
             return EngineEvent::None;
@@ -261,6 +277,8 @@ impl Editor {
             self.pending_find_op = None;
             self.pending_text_obj = None;
             self.pending_replace = false;
+            self.active_reg = None;
+            self.pending_reg_key = false;
             self.count_buf.clear();
             return EngineEvent::None;
         }
@@ -334,7 +352,11 @@ impl Editor {
                 if self.pending_op == Some('d') {
                     self.pending_op = None;
                     self.track_skill("dd_yy_p");
+                    let reg = self.active_reg.take();
                     self.op_dd(count);
+                    if let Some(r) = reg {
+                        self.named_regs.insert(r, (self.yank_buf.clone(), self.yank_linewise));
+                    }
                 } else {
                     self.pending_op = Some('d');
                 }
@@ -343,7 +365,11 @@ impl Editor {
                 if self.pending_op == Some('y') {
                     self.pending_op = None;
                     self.track_skill("dd_yy_p");
+                    let reg = self.active_reg.take();
                     self.op_yy(count);
+                    if let Some(r) = reg {
+                        self.named_regs.insert(r, (self.yank_buf.clone(), self.yank_linewise));
+                    }
                 } else {
                     self.pending_op = Some('y');
                 }
@@ -375,11 +401,33 @@ impl Editor {
             }
             KeyCode::Char('p') => {
                 self.track_skill("dd_yy_p");
-                for _ in 0..count { self.op_p(); }
+                let reg = self.active_reg.take();
+                if let Some(r) = reg {
+                    if let Some(entry) = self.named_regs.get(&r).cloned() {
+                        let saved_buf = std::mem::replace(&mut self.yank_buf, entry.0);
+                        let saved_lw = std::mem::replace(&mut self.yank_linewise, entry.1);
+                        for _ in 0..count { self.op_p(); }
+                        self.yank_buf = saved_buf;
+                        self.yank_linewise = saved_lw;
+                    }
+                } else {
+                    for _ in 0..count { self.op_p(); }
+                }
             }
             KeyCode::Char('P') => {
                 self.track_skill("dd_yy_p");
-                for _ in 0..count { self.op_P(); }
+                let reg = self.active_reg.take();
+                if let Some(r) = reg {
+                    if let Some(entry) = self.named_regs.get(&r).cloned() {
+                        let saved_buf = std::mem::replace(&mut self.yank_buf, entry.0);
+                        let saved_lw = std::mem::replace(&mut self.yank_linewise, entry.1);
+                        for _ in 0..count { self.op_P(); }
+                        self.yank_buf = saved_buf;
+                        self.yank_linewise = saved_lw;
+                    }
+                } else {
+                    for _ in 0..count { self.op_P(); }
+                }
             }
             KeyCode::Char('u') => { self.track_skill("undo"); self.op_undo(); }
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -404,6 +452,9 @@ impl Editor {
             KeyCode::Char(':') => {
                 self.mode = Mode::Command;
                 self.cmd_buf.clear();
+            }
+            KeyCode::Char('"') => {
+                self.pending_reg_key = true;
             }
             _ => {}
         }
@@ -1387,5 +1438,37 @@ mod tests {
         press(&mut ed, KeyCode::Esc);
         assert_eq!(ed.lines()[0], "hello");
         assert_eq!(ed.mode(), &Mode::Normal);
+    }
+
+    #[test]
+    fn named_register_yank_and_paste() {
+        let mut ed = Editor::new("foo\nbar\nbaz");
+        // "ayy — yank current line into register 'a'
+        press(&mut ed, KeyCode::Char('"'));
+        press(&mut ed, KeyCode::Char('a'));
+        press(&mut ed, KeyCode::Char('y'));
+        press(&mut ed, KeyCode::Char('y'));
+        // move to line 3 (baz)
+        press(&mut ed, KeyCode::Char('j'));
+        press(&mut ed, KeyCode::Char('j'));
+        // "ap — paste from register 'a' after line 3
+        press(&mut ed, KeyCode::Char('"'));
+        press(&mut ed, KeyCode::Char('a'));
+        press(&mut ed, KeyCode::Char('p'));
+        // "foo" should now appear after "baz"
+        assert_eq!(ed.lines()[3], "foo");
+    }
+
+    #[test]
+    fn named_register_dd_stores_to_reg() {
+        let mut ed = Editor::new("foo\nbar\nbaz");
+        press(&mut ed, KeyCode::Char('"'));
+        press(&mut ed, KeyCode::Char('b'));
+        press(&mut ed, KeyCode::Char('d'));
+        press(&mut ed, KeyCode::Char('d'));
+        // "foo" should be deleted
+        assert!(!ed.lines().contains(&"foo".to_string()));
+        // and stored in named reg 'b'
+        assert!(ed.named_regs.contains_key(&'b'));
     }
 }
