@@ -47,6 +47,7 @@ pub struct Editor {
     pub(crate) status: String,
     pub(crate) pending_find_op: Option<(bool, bool)>,
     pub(crate) pending_text_obj: Option<char>,
+    pub(crate) pending_replace: bool,
     pub skills_used: Vec<String>,
 }
 
@@ -77,6 +78,7 @@ impl Editor {
             status: String::new(),
             pending_find_op: None,
             pending_text_obj: None,
+            pending_replace: false,
             skills_used: Vec::new(),
         }
     }
@@ -97,6 +99,23 @@ impl Editor {
     }
 
     fn handle_normal(&mut self, key: KeyEvent) -> EngineEvent {
+        // Consume pending replace character
+        if self.pending_replace {
+            self.pending_replace = false;
+            if let KeyCode::Char(ch) = key.code {
+                let (row, col) = self.cursor;
+                let chars: Vec<char> = self.lines[row].chars().collect();
+                if col < chars.len() {
+                    self.push_undo();
+                    let mut new_chars = chars;
+                    new_chars[col] = ch;
+                    self.lines[row] = new_chars.into_iter().collect();
+                    self.track_skill("r");
+                }
+            }
+            return EngineEvent::None;
+        }
+
         // If we're waiting for a find character, consume this key as the target char
         if let Some((forward, till)) = self.pending_find_op.take() {
             if let KeyCode::Char(ch) = key.code {
@@ -241,6 +260,7 @@ impl Editor {
             self.pending_op = None;
             self.pending_find_op = None;
             self.pending_text_obj = None;
+            self.pending_replace = false;
             self.count_buf.clear();
             return EngineEvent::None;
         }
@@ -364,6 +384,10 @@ impl Editor {
             KeyCode::Char('u') => { self.track_skill("undo"); self.op_undo(); }
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.op_redo();
+            }
+            KeyCode::Char('r') => {
+                self.track_skill("r");
+                self.pending_replace = true;
             }
             KeyCode::Char('v') => {
                 self.track_skill("visual");
@@ -1335,5 +1359,33 @@ mod tests {
         let mut ed = Editor::new("foo\nfoo\n");
         cmd(&mut ed, "%s/foo/bar/g");
         assert!(ed.skills_used.contains(&"global_sub".to_string()));
+    }
+
+    #[test]
+    fn r_replaces_char_under_cursor() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('r'));
+        press(&mut ed, KeyCode::Char('H'));
+        assert_eq!(ed.lines()[0], "Hello");
+        assert_eq!(ed.mode(), &Mode::Normal);
+    }
+
+    #[test]
+    fn r_at_end_of_line_replaces_last_char() {
+        let mut ed = Editor::new("hi");
+        // move to column 1 using 'l'
+        press(&mut ed, KeyCode::Char('l'));
+        press(&mut ed, KeyCode::Char('r'));
+        press(&mut ed, KeyCode::Char('!'));
+        assert_eq!(ed.lines()[0], "h!");
+    }
+
+    #[test]
+    fn r_esc_cancels_replace() {
+        let mut ed = Editor::new("hello");
+        press(&mut ed, KeyCode::Char('r'));
+        press(&mut ed, KeyCode::Esc);
+        assert_eq!(ed.lines()[0], "hello");
+        assert_eq!(ed.mode(), &Mode::Normal);
     }
 }
