@@ -30,6 +30,7 @@ pub struct App {
     pub player: PlayerState,
     pub skill_tree_scroll: usize,
     pub achievements_scroll: usize,
+    pub last_earned_achievements: Vec<String>,
 }
 
 impl App {
@@ -44,6 +45,7 @@ impl App {
             player: PlayerState::load(),
             skill_tree_scroll: 0,
             achievements_scroll: 0,
+            last_earned_achievements: Vec::new(),
         }
     }
 
@@ -182,28 +184,43 @@ impl App {
         for skill in skills {
             self.player.unlock_skill(&skill);
         }
+        let mut newly_earned: Vec<String> = Vec::new();
+
         if hints_used == 0 {
-            self.player.earn_achievement("ghost");
+            if self.player.earn_achievement("ghost") {
+                newly_earned.push("ghost".to_string());
+            }
         }
         if hints_revealed == 0 {
-            self.player.earn_achievement("blind_run");
+            if self.player.earn_achievement("blind_run") {
+                newly_earned.push("blind_run".to_string());
+            }
         }
         if !used_undo {
-            self.player.earn_achievement("no_retreat");
+            if self.player.earn_achievement("no_retreat") {
+                newly_earned.push("no_retreat".to_string());
+            }
         }
         if under_par {
-            self.player.record_speed_run();
+            if self.player.record_speed_run() {
+                newly_earned.push("speed_daemon".to_string());
+            }
         }
-        self.player.update_elite_streak(hints_used == 0 && under_par);
+        if self.player.update_elite_streak(hints_used == 0 && under_par) {
+            newly_earned.push("elite_streak".to_string());
+        }
 
         let pack_complete = self.mission_list
             .iter()
             .filter(|m| m.mission.pack == pack)
             .all(|m| self.player.completed_missions.iter().any(|c| c == &m.mission.id));
         if pack_complete {
-            self.player.earn_achievement("deep_cover");
+            if self.player.earn_achievement("deep_cover") {
+                newly_earned.push("deep_cover".to_string());
+            }
         }
 
+        self.last_earned_achievements = newly_earned;
         let _ = self.player.save();
     }
 
@@ -214,6 +231,7 @@ impl App {
                 RunnerResult::Stay => {}
                 RunnerResult::ToBoard => {
                     self.award_xp_if_succeeded();
+                    self.last_earned_achievements.clear();
                     self.runner = None;
                     self.screen = Screen::MissionBoard;
                     self.menu_selection = 0;
@@ -221,6 +239,7 @@ impl App {
                 }
                 RunnerResult::NextMission => {
                     self.award_xp_if_succeeded();
+                    self.last_earned_achievements.clear();
                     let next_mission = if let Some(runner) = &self.runner {
                         let current_id = &runner.mission.mission.id;
                         self.mission_list
@@ -497,5 +516,49 @@ mod tests {
             app.runner = None;
         }
         assert!(app.player.earned_achievements.contains(&"speed_daemon".to_string()));
+    }
+
+    #[test]
+    fn last_earned_achievements_captured_on_ghost_run() {
+        let mut app = App::new();
+        app.player = PlayerState::new();
+        app.update(key(KeyCode::Char('1')));
+        app.update(key(KeyCode::Enter));
+        if let Some(runner) = &mut app.runner {
+            runner.hints_used = 0;
+            runner.hints_revealed = 0;
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+        }
+        app.award_xp_if_succeeded();
+        assert!(app.last_earned_achievements.contains(&"ghost".to_string()));
+        assert!(app.last_earned_achievements.contains(&"blind_run".to_string()));
+        assert!(app.last_earned_achievements.contains(&"no_retreat".to_string()));
+    }
+
+    #[test]
+    fn last_earned_achievements_empty_on_repeat_run() {
+        let mut app = App::new();
+        app.player = PlayerState::new();
+        app.update(key(KeyCode::Char('1')));
+        app.update(key(KeyCode::Enter));
+        if let Some(runner) = &mut app.runner {
+            runner.hints_used = 0;
+            runner.hints_revealed = 0;
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+        }
+        app.award_xp_if_succeeded();
+        // Achievements already earned — second call should produce empty newly_earned
+        app.update(key(KeyCode::Char('1')));
+        app.update(key(KeyCode::Enter));
+        if let Some(runner) = &mut app.runner {
+            runner.hints_used = 0;
+            runner.hints_revealed = 0;
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+        }
+        app.award_xp_if_succeeded();
+        assert!(!app.last_earned_achievements.contains(&"ghost".to_string()));
     }
 }

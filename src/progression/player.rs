@@ -51,28 +51,34 @@ impl PlayerState {
         }
     }
 
-    pub fn earn_achievement(&mut self, id: &str) {
+    pub fn earn_achievement(&mut self, id: &str) -> bool {
         if !self.earned_achievements.iter().any(|a| a == id) {
             self.earned_achievements.push(id.to_string());
+            true
+        } else {
+            false
         }
     }
 
-    pub fn record_speed_run(&mut self) {
+    pub fn record_speed_run(&mut self) -> bool {
         self.speed_runs += 1;
         if self.speed_runs >= 5 {
-            self.earn_achievement("speed_daemon");
+            self.earn_achievement("speed_daemon")
+        } else {
+            false
         }
     }
 
-    pub fn update_elite_streak(&mut self, ghost_and_speed: bool) {
+    pub fn update_elite_streak(&mut self, ghost_and_speed: bool) -> bool {
         if ghost_and_speed {
             self.elite_streak += 1;
             if self.elite_streak >= 5 {
-                self.earn_achievement("elite_streak");
+                return self.earn_achievement("elite_streak");
             }
         } else {
             self.elite_streak = 0;
         }
+        false
     }
 
     pub fn save_path() -> Option<std::path::PathBuf> {

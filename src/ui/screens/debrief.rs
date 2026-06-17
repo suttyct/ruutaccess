@@ -6,6 +6,7 @@ use ratatui::{
     Frame,
 };
 use crate::app::App;
+use crate::progression::ACHIEVEMENTS;
 use crate::ui::theme;
 
 pub fn render(frame: &mut Frame, app: &mut App) {
@@ -46,13 +47,19 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     .style(Style::default().bg(theme::BACKGROUND));
     frame.render_widget(header, outer[0]);
 
-    // Content: 3 stat cards side by side + contact message below
+    // Content: 3 stat cards side by side + optional achievements + contact message below
+    let ach_height = if app.last_earned_achievements.is_empty() {
+        0
+    } else {
+        (app.last_earned_achievements.len() as u16 + 2).min(8)
+    };
     let content = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(5),   // stat cards row
-            Constraint::Length(1),   // spacer
-            Constraint::Fill(1),     // contact message
+            Constraint::Length(5),          // stat cards row
+            Constraint::Length(1),          // spacer
+            Constraint::Length(ach_height), // achievements (0 when empty)
+            Constraint::Fill(1),            // contact message
         ])
         .split(outer[1]);
 
@@ -149,6 +156,39 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     .alignment(Alignment::Center);
     frame.render_widget(hints_card, cards[2]);
 
+    // Achievements unlocked section (only when non-empty)
+    if !app.last_earned_achievements.is_empty() {
+        let ach_lines: Vec<Line> = app.last_earned_achievements.iter()
+            .filter_map(|id| ACHIEVEMENTS.iter().find(|a| a.id == id))
+            .map(|a| {
+                Line::from(vec![
+                    Span::styled("  \u{2605} ", Style::default().fg(theme::PRIMARY).add_modifier(Modifier::BOLD)),
+                    Span::styled(
+                        format!("{} \u{2014} {}", a.label, a.description),
+                        Style::default().fg(theme::SECONDARY),
+                    ),
+                ])
+            })
+            .collect();
+
+        let ach_block = Block::default()
+            .title(Span::styled(
+                " ACHIEVEMENTS UNLOCKED ",
+                Style::default().fg(theme::PRIMARY).add_modifier(Modifier::BOLD),
+            ))
+            .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .border_style(Style::default().fg(theme::PRIMARY))
+            .style(Style::default().bg(theme::BACKGROUND));
+
+        frame.render_widget(
+            Paragraph::new(ach_lines)
+                .block(ach_block)
+                .style(Style::default().bg(theme::BACKGROUND)),
+            content[2],
+        );
+    }
+
     // Contact message area
     let msg = if runner.succeeded {
         runner.mission.story.success_msg.as_str()
@@ -174,7 +214,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     )
     .style(Style::default().bg(theme::BACKGROUND))
     .wrap(Wrap { trim: false });
-    frame.render_widget(contact_msg, content[2]);
+    frame.render_widget(contact_msg, content[3]);
 
     // Footer
     let footer = Paragraph::new(Line::from(vec![
