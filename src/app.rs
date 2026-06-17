@@ -162,11 +162,23 @@ impl App {
                     return;
                 }
                 RunnerResult::NextMission => {
-                    // TODO: advance to next mission in sequence (Plan 4 Progression)
                     self.award_xp_if_succeeded();
+                    let next_mission = if let Some(runner) = &self.runner {
+                        let current_id = &runner.mission.mission.id;
+                        self.mission_list
+                            .iter()
+                            .position(|m| &m.mission.id == current_id)
+                            .and_then(|pos| self.mission_list.get(pos + 1).cloned())
+                    } else {
+                        None
+                    };
                     self.runner = None;
-                    self.screen = Screen::MissionBoard;
-                    self.menu_selection = 0;
+                    if let Some(mission) = next_mission {
+                        self.start_mission(mission);
+                    } else {
+                        self.screen = Screen::MissionBoard;
+                        self.menu_selection = 0;
+                    }
                     return;
                 }
             }
@@ -340,5 +352,43 @@ mod tests {
         app.award_xp_if_succeeded();
         assert!(app.player.unlocked_skills.contains(&"hjkl".to_string()));
         assert!(app.player.unlocked_skills.contains(&"insert".to_string()));
+    }
+
+    #[test]
+    fn next_mission_from_debrief_starts_next_mission() {
+        use crate::missions::runner::Phase;
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('1')));
+        app.update(key(KeyCode::Enter));
+        if let Some(runner) = &mut app.runner {
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+            runner.phase = Phase::Debrief;
+        }
+        app.update(key(KeyCode::Enter)); // debrief Enter -> NextMission
+        assert_eq!(app.screen, Screen::Briefing);
+        assert!(app.runner.is_some());
+        if let Some(runner) = &app.runner {
+            assert_ne!(runner.mission.mission.id, "m001_init");
+        }
+    }
+
+    #[test]
+    fn next_mission_from_last_mission_goes_to_board() {
+        use crate::missions::runner::Phase;
+        let mut app = App::new();
+        app.update(key(KeyCode::Char('1')));
+        for _ in 0..29 {
+            app.update(key(KeyCode::Down));
+        }
+        app.update(key(KeyCode::Enter)); // start last mission
+        if let Some(runner) = &mut app.runner {
+            runner.succeeded = true;
+            runner.xp_earned = 100;
+            runner.phase = Phase::Debrief;
+        }
+        app.update(key(KeyCode::Enter)); // debrief Enter on last mission
+        assert_eq!(app.screen, Screen::MissionBoard);
+        assert!(app.runner.is_none());
     }
 }
