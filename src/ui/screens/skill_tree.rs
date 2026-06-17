@@ -37,9 +37,12 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         chunks[0],
     );
 
+    let unlocked_count = SKILL_NODES.iter().filter(|n| n.is_unlocked(&app.player.unlocked_skills)).count();
+    let total_skills = SKILL_NODES.len();
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            "  Skills unlock automatically as you use them in missions.",
+            format!("  {}/{} skills unlocked \u{2014} use vim motions in missions to unlock more.",
+                unlocked_count, total_skills),
             Style::default().fg(theme::DIM),
         )))
         .style(Style::default().bg(theme::BACKGROUND)),
@@ -56,7 +59,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         let (icon, label_color, desc_color, modifier) = if is_unlocked {
             ("◆ ", theme::SECONDARY, theme::TEXT, Modifier::BOLD)
         } else if is_available {
-            ("◇ ", theme::DIM, theme::DIM, Modifier::empty())
+            ("◇ ", theme::TERTIARY, theme::TERTIARY, Modifier::empty())
         } else {
             ("· ", theme::DIM, theme::DIM, Modifier::empty())
         };
@@ -81,10 +84,17 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     );
 
     frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            "  ◆ unlocked   ◇ available   · locked    [ q: back ]",
-            Style::default().fg(theme::DIM),
-        )))
+        Paragraph::new(Line::from(vec![
+            Span::styled("  ◆ ", Style::default().fg(theme::SECONDARY)),
+            Span::styled("unlocked   ", Style::default().fg(theme::DIM)),
+            Span::styled("◇ ", Style::default().fg(theme::TERTIARY)),
+            Span::styled("available   ", Style::default().fg(theme::DIM)),
+            Span::styled("· ", Style::default().fg(theme::DIM)),
+            Span::styled("locked    ", Style::default().fg(theme::DIM)),
+            Span::styled("[ ", Style::default().fg(theme::DIM)),
+            Span::styled("q", Style::default().fg(theme::SECONDARY).add_modifier(Modifier::BOLD)),
+            Span::styled(": back ]", Style::default().fg(theme::DIM)),
+        ]))
         .style(Style::default().bg(theme::BACKGROUND)),
         chunks[4],
     );
