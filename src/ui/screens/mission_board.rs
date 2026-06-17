@@ -8,6 +8,18 @@ use ratatui::{
 use crate::app::App;
 use crate::ui::theme;
 
+fn tier_display(tier: &str) -> &'static str {
+    match tier {
+        "script_kiddie" => "SCRIPT KIDDIE",
+        "rookie"        => "ROOKIE",
+        "black_hat"     => "BLACK HAT",
+        "grey_hat"      => "GREY HAT",
+        "white_hat"     => "WHITE HAT",
+        "elite"         => "ELITE",
+        _               => "UNKNOWN",
+    }
+}
+
 pub fn render(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
 
@@ -63,14 +75,35 @@ pub fn render(frame: &mut Frame, app: &mut App) {
             list_area,
         );
     } else {
-        // Build all lines for the mission list
+        let completed = &app.player.completed_missions;
         let mut lines: Vec<Line> = Vec::new();
+        let mut row_starts: Vec<usize> = Vec::new();
+        let mut last_tier = "";
 
         for (i, mission) in app.mission_list.iter().enumerate() {
-            let is_selected = i == selected;
             let meta = &mission.mission;
 
-            let prefix = if is_selected { "  ▸ " } else { "    " };
+            // Tier section header when tier changes
+            if meta.tier.as_str() != last_tier {
+                last_tier = meta.tier.as_str();
+                if !lines.is_empty() {
+                    lines.push(Line::from(""));
+                }
+                lines.push(Line::from(vec![
+                    Span::styled(
+                        format!("  \u{2500}\u{2500} {} \u{2500}\u{2500}", tier_display(last_tier)),
+                        Style::default().fg(theme::PRIMARY).add_modifier(Modifier::BOLD),
+                    ),
+                ]));
+                lines.push(Line::from(""));
+            }
+
+            row_starts.push(lines.len());
+
+            let is_selected = i == selected;
+            let is_done = completed.iter().any(|c| c == &meta.id);
+
+            let prefix = if is_selected { "  \u{25b8} " } else { "    " };
             let fg = if is_selected { theme::PRIMARY } else { theme::TEXT };
             let title_style = if is_selected {
                 Style::default().fg(fg).add_modifier(Modifier::BOLD)
@@ -78,38 +111,39 @@ pub fn render(frame: &mut Frame, app: &mut App) {
                 Style::default().fg(fg)
             };
 
-            // Title row: prefix + [TIER] + title + N XP + Ns par
+            let done_span = if is_done {
+                Span::styled(" \u{2713}", Style::default().fg(theme::SUCCESS).add_modifier(Modifier::BOLD))
+            } else {
+                Span::raw("  ")
+            };
+
             let tier_label = format!("[{}]  ", meta.tier);
             let xp_label = format!("  {} XP", meta.xp_reward);
             let par_label = format!("  {}s par", meta.time_par);
 
             let title_line = Line::from(vec![
                 Span::styled(prefix, title_style),
+                done_span,
+                Span::styled(" ", Style::default()),
                 Span::styled(tier_label, Style::default().fg(theme::SECONDARY)),
                 Span::styled(meta.title.clone(), title_style),
                 Span::styled(xp_label, Style::default().fg(theme::TERTIARY)),
                 Span::styled(par_label, Style::default().fg(theme::DIM)),
             ]);
 
-            // ID row
             let id_line = Line::from(vec![Span::styled(
                 format!("      {}", meta.id),
                 Style::default().fg(theme::TERTIARY),
             )]);
 
-            // Blank row
-            let blank_line = Line::from("");
-
             lines.push(title_line);
             lines.push(id_line);
-            lines.push(blank_line);
+            lines.push(Line::from(""));
         }
 
-        // Compute scroll offset so selected mission stays in view
-        // Selected mission occupies rows: selected*3, selected*3+1, selected*3+2
-        // We want selected*3+3 (end of selected entry) to be visible
-        let scroll_offset = if selected * 3 + 3 > list_height {
-            selected * 3 + 3 - list_height
+        let selected_start = row_starts.get(selected).copied().unwrap_or(0);
+        let scroll_offset = if selected_start + 3 > list_height {
+            selected_start + 3 - list_height
         } else {
             0
         };
