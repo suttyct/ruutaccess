@@ -17,10 +17,6 @@ jobs:
             target: x86_64-unknown-linux-musl
             artifact_name: ruutaccess-linux-x86_64
             binary: ruutaccess
-          - os: macos-13
-            target: x86_64-apple-darwin
-            artifact_name: ruutaccess-macos-intel
-            binary: ruutaccess
           - os: macos-latest
             target: aarch64-apple-darwin
             artifact_name: ruutaccess-macos-apple-silicon
@@ -67,6 +63,5 @@ jobs:
           generate_release_notes: true
           files: |
             ruutaccess-linux-x86_64/ruutaccess-linux-x86_64
-            ruutaccess-macos-intel/ruutaccess-macos-intel
             ruutaccess-macos-apple-silicon/ruutaccess-macos-apple-silicon
             ruutaccess-windows-x86_64.exe/ruutaccess-windows-x86_64.exe

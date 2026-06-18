@@ -18,8 +18,7 @@ No Rust required. Grab the binary for your platform from the [latest release](ht
 
 | Platform | File |
 |----------|------|
-| macOS (Apple Silicon) | `ruutaccess-macos-apple-silicon` |
-| macOS (Intel) | `ruutaccess-macos-intel` |
+| macOS (Apple Silicon / Intel via Rosetta) | `ruutaccess-macos-apple-silicon` |
 | Linux (x86_64) | `ruutaccess-linux-x86_64` |
 | Windows (x86_64) | `ruutaccess-windows-x86_64.exe` |
 
@@ -28,7 +27,7 @@ No Rust required. Grab the binary for your platform from the [latest release](ht
 curl -fsSL https://github.com/suttyct/ruutaccess/releases/latest/download/ruutaccess-macos-apple-silicon -o ruutaccess \
   && chmod +x ruutaccess && ./ruutaccess
 ```
-Replace `ruutaccess-macos-apple-silicon` with `ruutaccess-macos-intel` or `ruutaccess-linux-x86_64` as needed.
+Replace `ruutaccess-macos-apple-silicon` with `ruutaccess-linux-x86_64` for Linux.
 
 **Windows — PowerShell:**
 ```powershell
