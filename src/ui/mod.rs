@@ -17,6 +17,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         Screen::Infiltration => screens::infiltration::render(frame, app),
         Screen::Exfil => screens::exfil::render(frame, app),
         Screen::Debrief => screens::debrief::render(frame, app),
+        Screen::Irc => screens::irc::render(frame, frame.area(), app),
     }
 }
 

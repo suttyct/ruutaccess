@@ -12,6 +12,7 @@ const MENU_ITEMS: &[(&str, &str)] = &[
     ("[1]", "MISSION BOARD"),
     ("[2]", "SKILL TREE"),
     ("[3]", "ACHIEVEMENTS"),
+    ("[4]", "DARKNET IRC"),
     ("[q]", "DISCONNECT"),
 ];
 

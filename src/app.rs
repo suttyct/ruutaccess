@@ -13,6 +13,7 @@ pub enum Screen {
     Infiltration,
     Exfil,
     Debrief,
+    Irc,
 }
 
 #[derive(Debug)]
@@ -77,7 +78,7 @@ impl App {
         match self.screen {
             Screen::MainMenu => self.handle_main_menu_key(key),
             Screen::MissionBoard => self.handle_mission_board_key(key),
-            Screen::SkillTree | Screen::Achievements => self.handle_stub_screen_key(key),
+            Screen::SkillTree | Screen::Achievements | Screen::Irc => self.handle_stub_screen_key(key),
             Screen::Briefing | Screen::Infiltration | Screen::Exfil | Screen::Debrief => {
                 self.handle_mission_key(key)
             }
@@ -95,12 +96,17 @@ impl App {
                 self.achievements_scroll = 0;
                 self.screen = Screen::Achievements;
             }
+            KeyCode::Char('4') => {
+                self.irc_channel = 0;
+                self.irc_scroll = 0;
+                self.screen = Screen::Irc;
+            }
             KeyCode::Char('q') | KeyCode::Char('Q') => self.should_quit = true,
             KeyCode::Up => {
                 self.menu_selection = self.menu_selection.saturating_sub(1);
             }
             KeyCode::Down => {
-                self.menu_selection = (self.menu_selection + 1).min(3);
+                self.menu_selection = (self.menu_selection + 1).min(4);
             }
             KeyCode::Enter => match self.menu_selection {
                 0 => self.screen = Screen::MissionBoard,
@@ -111,6 +117,11 @@ impl App {
                 2 => {
                     self.achievements_scroll = 0;
                     self.screen = Screen::Achievements;
+                }
+                3 => {
+                    self.irc_channel = 0;
+                    self.irc_scroll = 0;
+                    self.screen = Screen::Irc;
                 }
                 _ => self.should_quit = true,
             },
@@ -150,6 +161,7 @@ impl App {
                 match self.screen {
                     Screen::SkillTree => self.skill_tree_scroll += 1,
                     Screen::Achievements => self.achievements_scroll += 1,
+                    Screen::Irc => self.irc_scroll += 1,
                     _ => {}
                 }
             }
@@ -161,7 +173,17 @@ impl App {
                     Screen::Achievements => {
                         self.achievements_scroll = self.achievements_scroll.saturating_sub(1);
                     }
+                    Screen::Irc => {
+                        self.irc_scroll = self.irc_scroll.saturating_sub(1);
+                    }
                     _ => {}
+                }
+            }
+            KeyCode::Tab => {
+                if self.screen == Screen::Irc {
+                    self.irc_channel = (self.irc_channel + 1)
+                        % crate::ui::screens::irc_data::IRC_CHANNELS.len();
+                    self.irc_scroll = 0;
                 }
             }
             _ => {}
@@ -377,7 +399,8 @@ mod tests {
         let mut app = App::new();
         app.update(key(KeyCode::Down));
         app.update(key(KeyCode::Down));
-        app.update(key(KeyCode::Down)); // selection = 3 → Disconnect
+        app.update(key(KeyCode::Down));
+        app.update(key(KeyCode::Down)); // selection = 4 → Disconnect
         app.update(key(KeyCode::Enter));
         assert!(app.should_quit);
     }
