@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2021"
 description = "A hacker-themed VIM training game"
 license = "MIT"
+authors = ["suttyct"]
+repository = "https://github.com/suttyct/ruutaccess"
+homepage = "https://github.com/suttyct/ruutaccess"
+keywords = ["vim", "game", "tui", "terminal", "training"]
+categories = ["games", "command-line-utilities"]
 
 [[bin]]
 name = "ruutaccess"
