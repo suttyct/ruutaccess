@@ -177,6 +177,7 @@ impl App {
         let time_par = runner.mission.mission.time_par as f64;
         let skills: Vec<String> = runner.editor.skills_used.drain(..).collect();
         let used_undo = skills.contains(&"undo".to_string());
+        let used_macros = skills.contains(&"macros".to_string());
         let under_par = elapsed_secs < time_par;
 
         self.player.add_xp(xp);
@@ -199,6 +200,11 @@ impl App {
         if !used_undo {
             if self.player.earn_achievement("no_retreat") {
                 newly_earned.push("no_retreat".to_string());
+            }
+        }
+        if used_macros {
+            if self.player.record_macro_mission() {
+                newly_earned.push("macro_lord".to_string());
             }
         }
         if under_par {
@@ -560,5 +566,25 @@ mod tests {
         }
         app.award_xp_if_succeeded();
         assert!(!app.last_earned_achievements.contains(&"ghost".to_string()));
+    }
+
+    #[test]
+    fn macro_lord_awarded_after_three_macro_missions() {
+        let mut app = App::new();
+        app.player = PlayerState::new();
+        for _ in 0..3 {
+            app.screen = Screen::MissionBoard;
+            app.menu_selection = 0;
+            app.update(key(KeyCode::Enter));
+            if let Some(runner) = &mut app.runner {
+                runner.editor.track_skill("macros");
+                runner.succeeded = true;
+                runner.xp_earned = 100;
+            }
+            app.award_xp_if_succeeded();
+            app.runner = None;
+        }
+        assert!(app.player.earned_achievements.contains(&"macro_lord".to_string()));
+        assert!(app.last_earned_achievements.contains(&"macro_lord".to_string()));
     }
 }

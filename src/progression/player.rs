@@ -12,6 +12,8 @@ pub struct PlayerState {
     pub speed_runs: u32,
     #[serde(default)]
     pub elite_streak: u32,
+    #[serde(default)]
+    pub macro_missions: u32,
 }
 
 impl PlayerState {
@@ -24,6 +26,7 @@ impl PlayerState {
             earned_achievements: Vec::new(),
             speed_runs: 0,
             elite_streak: 0,
+            macro_missions: 0,
         }
     }
 
@@ -64,6 +67,15 @@ impl PlayerState {
         self.speed_runs += 1;
         if self.speed_runs >= 5 {
             self.earn_achievement("speed_daemon")
+        } else {
+            false
+        }
+    }
+
+    pub fn record_macro_mission(&mut self) -> bool {
+        self.macro_missions += 1;
+        if self.macro_missions >= 3 {
+            self.earn_achievement("macro_lord")
         } else {
             false
         }
@@ -194,6 +206,16 @@ mod tests {
         let p = PlayerState::new();
         assert_eq!(p.speed_runs, 0);
         assert_eq!(p.elite_streak, 0);
+    }
+
+    #[test]
+    fn macro_lord_awarded_on_third_macro_mission() {
+        let mut p = PlayerState::new();
+        p.record_macro_mission();
+        p.record_macro_mission();
+        assert!(!p.earned_achievements.contains(&"macro_lord".to_string()));
+        p.record_macro_mission();
+        assert!(p.earned_achievements.contains(&"macro_lord".to_string()));
     }
 
     #[test]
