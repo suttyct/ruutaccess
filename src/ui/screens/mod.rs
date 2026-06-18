@@ -6,3 +6,5 @@ pub mod infiltration;
 pub mod briefing;
 pub mod exfil;
 pub mod debrief;
+pub mod irc;
+pub mod irc_data;
