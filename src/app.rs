@@ -31,6 +31,8 @@ pub struct App {
     pub skill_tree_scroll: usize,
     pub achievements_scroll: usize,
     pub last_earned_achievements: Vec<String>,
+    pub irc_channel: usize,
+    pub irc_scroll: usize,
 }
 
 impl App {
@@ -46,6 +48,8 @@ impl App {
             skill_tree_scroll: 0,
             achievements_scroll: 0,
             last_earned_achievements: Vec::new(),
+            irc_channel: 0,
+            irc_scroll: 0,
         }
     }
 
