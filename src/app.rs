@@ -102,10 +102,10 @@ impl App {
                 self.screen = Screen::Irc;
             }
             KeyCode::Char('q') | KeyCode::Char('Q') => self.should_quit = true,
-            KeyCode::Up => {
+            KeyCode::Char('k') => {
                 self.menu_selection = self.menu_selection.saturating_sub(1);
             }
-            KeyCode::Down => {
+            KeyCode::Char('j') => {
                 self.menu_selection = (self.menu_selection + 1).min(4);
             }
             KeyCode::Enter => match self.menu_selection {
@@ -135,11 +135,11 @@ impl App {
                 self.screen = Screen::MainMenu;
                 self.menu_selection = 0;
             }
-            KeyCode::Char('j') | KeyCode::Down => {
+            KeyCode::Char('j') => {
                 self.menu_selection = (self.menu_selection + 1)
                     .min(self.mission_list.len().saturating_sub(1));
             }
-            KeyCode::Char('k') | KeyCode::Up => {
+            KeyCode::Char('k') => {
                 self.menu_selection = self.menu_selection.saturating_sub(1);
             }
             KeyCode::Enter => {
@@ -157,7 +157,7 @@ impl App {
                 self.screen = Screen::MainMenu;
                 self.menu_selection = 0;
             }
-            KeyCode::Char('j') | KeyCode::Down => {
+            KeyCode::Char('j') => {
                 match self.screen {
                     Screen::SkillTree => self.skill_tree_scroll += 1,
                     Screen::Achievements => self.achievements_scroll += 1,
@@ -165,7 +165,7 @@ impl App {
                     _ => {}
                 }
             }
-            KeyCode::Char('k') | KeyCode::Up => {
+            KeyCode::Char('k') => {
                 match self.screen {
                     Screen::SkillTree => {
                         self.skill_tree_scroll = self.skill_tree_scroll.saturating_sub(1);
@@ -370,26 +370,26 @@ mod tests {
     }
 
     #[test]
-    fn down_arrow_increments_menu_selection() {
+    fn j_increments_menu_selection() {
         let mut app = App::new();
-        app.update(key(KeyCode::Down));
+        app.update(key(KeyCode::Char('j')));
         assert_eq!(app.menu_selection, 1);
-        app.update(key(KeyCode::Down));
+        app.update(key(KeyCode::Char('j')));
         assert_eq!(app.menu_selection, 2);
     }
 
     #[test]
-    fn up_arrow_does_not_go_below_zero() {
+    fn k_does_not_go_below_zero() {
         let mut app = App::new();
-        app.update(key(KeyCode::Up));
+        app.update(key(KeyCode::Char('k')));
         assert_eq!(app.menu_selection, 0);
     }
 
     #[test]
     fn enter_navigates_to_selected_menu_item() {
         let mut app = App::new();
-        app.update(key(KeyCode::Down));
-        app.update(key(KeyCode::Down)); // selection = 2 → Achievements
+        app.update(key(KeyCode::Char('j')));
+        app.update(key(KeyCode::Char('j'))); // selection = 2 → Achievements
         app.update(key(KeyCode::Enter));
         assert_eq!(app.screen, Screen::Achievements);
     }
@@ -397,10 +397,10 @@ mod tests {
     #[test]
     fn enter_on_disconnect_quits() {
         let mut app = App::new();
-        app.update(key(KeyCode::Down));
-        app.update(key(KeyCode::Down));
-        app.update(key(KeyCode::Down));
-        app.update(key(KeyCode::Down)); // selection = 4 → Disconnect
+        app.update(key(KeyCode::Char('j')));
+        app.update(key(KeyCode::Char('j')));
+        app.update(key(KeyCode::Char('j')));
+        app.update(key(KeyCode::Char('j'))); // selection = 4 → Disconnect
         app.update(key(KeyCode::Enter));
         assert!(app.should_quit);
     }
@@ -489,7 +489,7 @@ mod tests {
         let mut app = App::new();
         app.update(key(KeyCode::Char('1')));
         for _ in 0..29 {
-            app.update(key(KeyCode::Down));
+            app.update(key(KeyCode::Char('j')));
         }
         app.update(key(KeyCode::Enter)); // start last mission
         if let Some(runner) = &mut app.runner {
